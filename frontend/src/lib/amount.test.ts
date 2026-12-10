@@ -47,6 +47,20 @@ describe("parseAmount", () => {
     expect(parseAmount("1e6", 6).ok).toBe(false)
   })
 
+  it("accepts commas only between groups of three digits", () => {
+    expect(parseAmount("12,34", 6).ok).toBe(false)
+    expect(parseAmount("1,2345", 6).ok).toBe(false)
+    expect(parseAmount(",123", 6).ok).toBe(false)
+    expect(parseAmount("1,000,", 6).ok).toBe(false)
+    expect(parseAmount("1,234.5,6", 6).ok).toBe(false)
+    expect(parseAmount("1,234,567", 0)).toEqual({ ok: true, value: 1_234_567n })
+    expect(parseAmount("12345", 0)).toEqual({ ok: true, value: 12_345n })
+  })
+
+  it("explains a misplaced comma", () => {
+    expect(parseAmount("12,34", 2)).toEqual({ ok: false, error: "Commas go between groups of three digits, as in 1,250.5." })
+  })
+
   it("round-trips with formatAmount", () => {
     const parsed = parseAmount("98,765.4321", 6)
     expect(parsed.ok && formatAmount(parsed.value, 6)).toBe("98,765.4321")

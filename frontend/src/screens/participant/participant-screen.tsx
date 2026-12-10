@@ -1,12 +1,12 @@
-import { useMemo, useState } from "react"
-import type { Allocation, ClaimGrantResult, ClaimResult, Grant } from "@/accrue/client"
+import { useEffect, useMemo, useRef, useState } from "react"
+import type { Allocation, ClaimResult, Grant } from "@/accrue/client"
 import { useAccrue } from "@/accrue/context"
 import { ConnectWallet } from "@/components/connect-wallet"
 import { PageHeader, Section } from "@/components/page"
 import { ErrorState, GhostEmpty, LoadingRows } from "@/components/states"
-import { TxAction } from "@/components/tx-action"
+import { TxAction, TxLink } from "@/components/tx-action"
 import { useAsync } from "@/hooks/use-async"
-import { useTx } from "@/hooks/use-tx"
+import { useTx, useTxLog } from "@/hooks/use-tx"
 import { formatAmount } from "@/lib/amount"
 import { formatDate, shorten } from "@/lib/format"
 import { useWallet } from "@/wallet/wallet"
@@ -43,7 +43,7 @@ function ParticipantView({ address }: { address: string }) {
       <Section id="allocations" title="Allocations">
         {allocations.status === "error" && <ErrorState error={allocations.error} onRetry={allocations.reload} />}
         {allocations.status === "loading" && !allocations.data && <LoadingRows rows={1} label="Loading allocations" />}
-        {allocations.data && allocations.data.length === 0 && <GhostEmpty label="No unclaimed allocations." rows={1} />}
+        {allocations.data && allocations.data.length === 0 && <GhostEmpty label="No unclaimed allocations" rows={1} />}
         {allocations.data && allocations.data.length > 0 && (
           <ul className="divide-y rounded-lg border">
             {groupByCampaign(allocations.data).map((group) => (
@@ -54,12 +54,31 @@ function ParticipantView({ address }: { address: string }) {
       </Section>
 
       <Section id="grants" title="Grants">
+        <LastClaim participant={address} grants={grants.data ?? []} />
         {grants.status === "error" && <ErrorState error={grants.error} onRetry={grants.reload} />}
         {grants.status === "loading" && !grants.data && <LoadingRows rows={2} height="h-40" label="Loading grants" />}
-        {grants.data && grants.data.length === 0 && <GhostEmpty label="No grants yet." rows={2} />}
+        {grants.data && grants.data.length === 0 && <GhostEmpty label="No grants yet" rows={2} />}
         {grants.data && grants.data.length > 0 && <GrantList grants={grants.data} onClaimed={grants.reload} />}
       </Section>
     </div>
+  )
+}
+
+/** The newest claim of allocations, kept above the grants it created: amount, check and Cardanoscan link. */
+function LastClaim({ participant, grants }: { participant: string; grants: Grant[] }) {
+  const last = useTxLog("claim:").find((e) => e.key.endsWith(`:${participant}`) && e.state.status === "submitted")
+  if (!last || last.state.status !== "submitted") return null
+  const result = last.state.result as ClaimResult
+  const campaignId = String(last.args[0])
+  const asset = grants.find((g) => g.campaignId === campaignId)?.rewardAsset
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 text-sm">
+      <TxLink txHash={result.txHash} />
+      <span className="font-semibold tabular-nums">
+        +{asset ? `${formatAmount(result.claimedAmount, asset.decimals, { maxFractionDigits: 2 })} ${asset.ticker}` : result.claimedCount}
+      </span>
+      <span className="font-mono text-xs text-muted-foreground">{shorten(campaignId, 8, 6)}</span>
+    </p>
   )
 }
 
@@ -83,9 +102,12 @@ function groupByCampaign(list: Allocation[]): CampaignGroup[] {
 function AllocationGroup({ group, participant, onClaimed }: { group: CampaignGroup; participant: string; onClaimed: () => void }) {
   const client = useAccrue()
   const send = useMemo(() => client.claim.bind(client), [client])
-  const tx = useTx<ClaimResult, [string, string]>(send, onClaimed)
   const first = group.items[0]
   const asset = first.rewardAsset
+  const tx = useTx<ClaimResult, [string, string]>(`claim:${group.campaignId}:${participant}`, send, {
+    label: `Claim ${asset.ticker}`,
+    onSubmitted: onClaimed,
+  })
   const amount = (x: bigint) => formatAmount(x, asset.decimals, { maxFractionDigits: 2 })
 
   return (
@@ -96,15 +118,15 @@ function AllocationGroup({ group, participant, onClaimed }: { group: CampaignGro
         </p>
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {group.items.map((a) => (
-            <span key={a.epoch} className="rounded-md bg-muted px-1.5 py-0.5 tabular-nums" title={`Epoch ${a.epoch}`}>
-              <span className="text-muted-foreground">Epoch {a.epoch}</span> {amount(a.amount)}
+            <span key={a.epoch} className="rounded-md bg-muted px-1.5 py-0.5 tabular-nums">
+              <span className="text-foreground/70">Epoch {a.epoch}</span> {amount(a.amount)}
             </span>
           ))}
           <span className="font-mono text-muted-foreground">{shorten(group.campaignId, 8, 6)}</span>
         </div>
       </div>
       <div className="grid justify-items-start gap-1 sm:justify-items-end">
-        <TxAction state={tx.state} size="lg" onClick={() => tx.run(group.campaignId, participant)} disabled={tx.state.status === "submitted"}>
+        <TxAction state={tx.state} size="lg" onClick={() => tx.run(group.campaignId, participant)} disabled={tx.pending}>
           Claim
         </TxAction>
         <p className="text-xs text-muted-foreground tabular-nums">Until {formatDate(first.claimDeadline)}</p>
@@ -113,25 +135,30 @@ function AllocationGroup({ group, participant, onClaimed }: { group: CampaignGro
   )
 }
 
+/** Newest grant first. A grant that appears after a claim is tinted for a moment. */
 function GrantList({ grants, onClaimed }: { grants: Grant[]; onClaimed: () => void }) {
-  const client = useAccrue()
-  const [active, setActive] = useState<string | null>(null)
-  const send = useMemo(() => client.claimGrant.bind(client), [client])
-  const tx = useTx<ClaimGrantResult, [string]>(send, onClaimed)
+  const seen = useRef<Set<string> | null>(null)
+  const [fresh, setFresh] = useState<Set<string>>(new Set())
+  const sorted = useMemo(() => [...grants].sort((a, b) => b.vestStart - a.vestStart || a.ref.localeCompare(b.ref)), [grants])
+
+  useEffect(() => {
+    const refs = new Set(grants.map((g) => g.ref))
+    if (seen.current) {
+      const added = [...refs].filter((r) => !seen.current!.has(r))
+      if (added.length) {
+        setFresh(new Set(added))
+        const t = setTimeout(() => setFresh(new Set()), 2_400)
+        seen.current = refs
+        return () => clearTimeout(t)
+      }
+    }
+    seen.current = refs
+  }, [grants])
 
   return (
-    <ul className="divide-y rounded-lg border">
-      {grants.map((g) => (
-        <GrantRow
-          key={g.ref}
-          grant={g}
-          state={active === g.ref ? tx.state : { status: "idle" }}
-          disabled={tx.pending}
-          onClaim={() => {
-            setActive(g.ref)
-            tx.run(g.ref)
-          }}
-        />
+    <ul className="divide-y overflow-hidden rounded-lg border">
+      {sorted.map((g) => (
+        <GrantRow key={g.ref} grant={g} fresh={fresh.has(g.ref)} onClaimed={onClaimed} />
       ))}
     </ul>
   )

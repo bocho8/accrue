@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest"
 import { AccrueProvider } from "@/accrue/context"
 import { MockAccrueClient } from "@/accrue/mock"
 import { CreateCampaignForm } from "@/screens/sponsor/create-campaign"
+import { TxProvider } from "@/hooks/use-tx"
 import { WalletProvider } from "@/wallet/wallet"
 import { FeeSummary } from "./fee-summary"
 
-const DEMO = { policyId: "aa", assetName: "44454d4f", ticker: "DEMO", decimals: 6 }
+const DEMO = { kind: "token" as const, policyId: "aa", assetName: "44454d4f", ticker: "DEMO", decimals: 6 }
 
 function renderWithClient(ui: React.ReactElement) {
   return render(<AccrueProvider client={new MockAccrueClient({ latency: 0 })}>{ui}</AccrueProvider>)
@@ -41,7 +42,9 @@ describe("create campaign form", () => {
     render(
       <AccrueProvider client={client}>
         <WalletProvider>
-          <CreateCampaignForm assets={assets} canSign />
+          <TxProvider>
+            <CreateCampaignForm assets={assets} canSign />
+          </TxProvider>
         </WalletProvider>
       </AccrueProvider>
     )
@@ -51,5 +54,24 @@ describe("create campaign form", () => {
     await waitFor(() => expect(screen.getByTestId("fee-total").textContent).toBe("1,010.505 DEMO"))
     expect(screen.getByText("Protocol fee 1%").nextSibling?.textContent).toBe("10.005")
     expect(screen.getByRole("button", { name: "Sign and create" })).toBeTruthy()
+  })
+
+  it("rejects a comma that isn't a thousands separator instead of reading 12,34 as 1234", async () => {
+    const client = new MockAccrueClient({ latency: 0 })
+    const assets = await client.listFundingAssets()
+    render(
+      <AccrueProvider client={client}>
+        <WalletProvider>
+          <TxProvider>
+            <CreateCampaignForm assets={assets} canSign />
+          </TxProvider>
+        </WalletProvider>
+      </AccrueProvider>
+    )
+    const field = screen.getByLabelText("Reward pool")
+    fireEvent.change(field, { target: { value: "12,34" } })
+    fireEvent.blur(field)
+    expect(await screen.findByText("Commas go between groups of three digits, as in 1,250.5.")).toBeTruthy()
+    expect(screen.getByTestId("fee-total").textContent).toBe("0 DEMO")
   })
 })

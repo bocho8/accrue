@@ -1,5 +1,7 @@
 // Build-time settings from .env. See .env.example.
 
+import { resolveProvider } from "@/accrue/provider"
+
 export type ClientKind = "mock" | "live"
 export type CardanoNetwork = "preprod" | "preview" | "mainnet"
 
@@ -10,7 +12,15 @@ const network = (import.meta.env.VITE_CARDANO_NETWORK ?? "preprod") as CardanoNe
 export const config = {
   clientKind,
   network,
-  demeterApiKey: import.meta.env.VITE_DEMETER_API_KEY ?? "",
+  /** Which chain provider the live client uses, or why the settings don't work. */
+  provider: resolveProvider(
+    {
+      VITE_PROVIDER: import.meta.env.VITE_PROVIDER,
+      VITE_PROVIDER_KEY: import.meta.env.VITE_PROVIDER_KEY,
+      VITE_DEMETER_API_KEY: import.meta.env.VITE_DEMETER_API_KEY,
+    },
+    network
+  ),
 }
 
 const explorerBase: Record<CardanoNetwork, string> = {

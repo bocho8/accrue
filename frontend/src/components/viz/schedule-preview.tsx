@@ -35,13 +35,14 @@ export function SchedulePreview({ cliff, duration, recovery }: { cliff: number; 
         zones={[
           { key: "cliff", from: 0, to: cliff, tone: "hatch" },
           { key: "vesting", from: cliff, to: cliff + duration, tone: "waiting" },
+          { key: "recovery", from: cliff + duration, to: total, tone: "grace" },
         ]}
       />
       <Legend
         items={[
-          { key: "cliff", tone: "hatch", label: "Cliff", value: plural(cliff) },
-          { key: "vesting", tone: "waiting", label: "Vesting", value: plural(duration) },
-          { key: "recovery", tone: "rest", label: "Until recovery", value: plural(recovery) },
+          { key: "cliff", tone: "hatch", label: "Cliff" },
+          { key: "vesting", tone: "waiting", label: "Vesting" },
+          { key: "recovery", tone: "grace", label: "Until recovery" },
         ]}
       />
     </div>

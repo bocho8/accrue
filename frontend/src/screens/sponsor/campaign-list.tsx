@@ -28,15 +28,15 @@ export function CampaignList() {
       {campaigns.status === "loading" && !campaigns.data && <LoadingRows label="Loading campaigns" />}
       {campaigns.data && campaigns.data.length === 0 && <GhostEmpty label="No campaigns yet." rows={3} action={newButton} />}
       {campaigns.data && campaigns.data.length > 0 && (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y overflow-hidden rounded-lg border">
           {campaigns.data.map((c) => (
             <li key={c.id}>
               <a
                 href={href.campaign(c.id)}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 px-4 py-4 outline-none transition-colors first:rounded-t-lg hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset sm:grid-cols-[12rem_minmax(0,1fr)_auto]"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 px-4 py-4 outline-none transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset sm:grid-cols-[12rem_minmax(0,1fr)_7rem]"
               >
                 <span className="grid min-w-0 gap-1">
-                  <span className="font-medium">{campaignTitle(c)}</span>
+                  <span className="truncate font-medium">{campaignTitle(c)}</span>
                   <CampaignId id={c.id} />
                 </span>
                 <span className="col-span-2 row-start-2 grid gap-2 sm:col-span-1 sm:row-start-auto">
@@ -50,7 +50,7 @@ export function CampaignList() {
                   <span className="block text-xl leading-tight font-semibold tabular-nums">
                     {formatAmount(c.pool, c.rewardAsset.decimals, { maxFractionDigits: 0 })}
                   </span>
-                  <span className="text-xs text-muted-foreground">{c.rewardAsset.ticker} in pool</span>
+                  <span className="block truncate text-xs text-muted-foreground">{c.rewardAsset.ticker} in pool</span>
                 </span>
               </a>
             </li>

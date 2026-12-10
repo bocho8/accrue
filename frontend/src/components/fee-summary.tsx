@@ -71,34 +71,41 @@ export function FeeSummary({ asset, quote, stale, error, amountLabel = "Reward p
     ? `${formatToken(quote.amount, asset)} to the reward pool plus ${formatToken(quote.fee, asset)} protocol fee (${formatBps(quote.feeBps)}), ${formatToken(quote.total, asset)} in total.`
     : "Enter an amount to see the protocol fee."
 
+  // Before there is an amount the summary is a faint preview of its own shape:
+  // the bar and the swatches, with no numbers to misread as a quote of zero.
+  const empty = !quote
   return (
     <div className={cn("grid gap-3 transition-opacity duration-150", stale && "opacity-60")} aria-busy={stale || undefined}>
-      <StackedBar
-        label={label}
-        className="h-4"
-        segments={
-          quote
-            ? [
-                { key: "pool", value: 1 - feeShare, tone: "done" },
-                { key: "fee", value: feeShare, tone: "fee" },
-              ]
-            : []
-        }
-      />
-      <Legend
-        items={[
-          { key: "pool", tone: "done", label: amountLabel, value: quote ? amount(quote.amount) : "0" },
-          {
-            key: "fee",
-            tone: "fee",
-            label: quote ? `Protocol fee ${formatBps(quote.feeBps)}` : "Protocol fee",
-            value: quote ? amount(quote.fee) : "0",
-          },
-        ]}
-      />
+      <div className="grid gap-3">
+        <StackedBar
+          className={cn("h-4", empty && "opacity-40")}
+          label={label}
+          segments={
+            quote
+              ? [
+                  { key: "pool", value: 1 - feeShare, tone: "done" },
+                  { key: "fee", value: feeShare, tone: "fee" },
+                ]
+              : []
+          }
+        />
+        <Legend
+          hideValues={empty}
+          className={cn(empty && "[&_dt>[aria-hidden]]:opacity-40")}
+          items={[
+            { key: "pool", tone: "done", label: amountLabel, value: quote ? amount(quote.amount) : "0" },
+            {
+              key: "fee",
+              tone: "fee",
+              label: quote ? `Protocol fee ${formatBps(quote.feeBps)}` : "Protocol fee",
+              value: quote ? amount(quote.fee) : "0",
+            },
+          ]}
+        />
+      </div>
       <div className="flex items-baseline justify-between gap-4 border-t pt-3">
         <span className="text-sm text-muted-foreground">Total</span>
-        <span className="text-2xl font-semibold tabular-nums" data-testid="fee-total">
+        <span className={cn("text-2xl font-semibold tabular-nums", empty && "text-muted-foreground")} data-testid="fee-total">
           {quote ? formatToken(quote.total, asset) : `0 ${asset.ticker}`}
         </span>
       </div>

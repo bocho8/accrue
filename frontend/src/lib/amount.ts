@@ -35,14 +35,22 @@ export type ParseResult =
   | { ok: true; value: bigint }
   | { ok: false; error: string }
 
-/** Parses user input such as "1,250.5" into the smallest unit. */
+/**
+ * Parses user input such as "1,250.5" into the smallest unit. Commas are only
+ * accepted as thousands separators in groups of three, so "12,34" is an error
+ * instead of silently becoming 1234.
+ */
 export function parseAmount(input: string, decimals: number): ParseResult {
-  const text = input.trim().replace(/[,_\s]/g, "")
+  const text = input.trim()
   if (text === "") return { ok: false, error: "Enter an amount." }
-  if (!/^\d*\.?\d*$/.test(text) || text === ".") {
+  if (!/^[\d,]*\.?\d*$/.test(text) || text === "." || /^[,.]*$/.test(text)) {
     return { ok: false, error: "Use digits and at most one decimal point." }
   }
-  const [whole = "", fraction = ""] = text.split(".")
+  const [grouped = "", fraction = ""] = text.split(".")
+  if (grouped.includes(",") && !/^\d{1,3}(,\d{3})+$/.test(grouped)) {
+    return { ok: false, error: "Commas go between groups of three digits, as in 1,250.5." }
+  }
+  const whole = grouped.replace(/,/g, "")
   if (fraction.length > decimals) {
     return {
       ok: false,

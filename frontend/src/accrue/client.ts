@@ -8,8 +8,13 @@
 // Every amount is a bigint in the reward asset's smallest unit. Every time is
 // POSIX milliseconds, matching the campaign datum on chain.
 
-/** A native asset a campaign pays out. `decimals` comes from the token registry. */
+/**
+ * What a campaign pays out: ada, or a native token whose `decimals` come from
+ * the token registry. Ada has an empty policy ID and asset name, ticker ₳ and
+ * 6 decimals (lovelace).
+ */
 export interface RewardAsset {
+  kind: "ada" | "token"
   policyId: string
   /** Hex-encoded asset name. */
   assetName: string
@@ -17,7 +22,22 @@ export interface RewardAsset {
   decimals: number
 }
 
+export const ADA: RewardAsset = { kind: "ada", policyId: "", assetName: "", ticker: "₳", decimals: 6 }
+
+/** Claims per transaction, until the devnet budget measurement gives the real cap. */
+export const CLAIM_BATCH_SIZE = 20
+
 export type EpochStatus = "open" | "ready" | "published"
+
+/**
+ * A published epoch's allocations are split over K shards, each its own trie
+ * on chain, so claims against different shards don't contend.
+ */
+export interface Shard {
+  index: number
+  allocated: bigint
+  claimed: bigint
+}
 
 export interface Epoch {
   epoch: number
@@ -34,6 +54,16 @@ export interface Epoch {
   allocated: bigint
   /** Publish transaction, once published. */
   txHash?: string
+  /** Empty until published. */
+  shards: Shard[]
+  /** Qualifying activity the indexer counted in this epoch, in the activity's own unit. */
+  qualifyingVolume: bigint
+  /** blake2b-256 of the allocation file, hex. Set once computed. */
+  allocationsHash?: string
+  /** Allocation root committed on chain, hex. Set once published. */
+  allocationsRoot?: string
+  /** Where anyone can download the allocation file to recompute the root. */
+  allocationsUrl?: string
 }
 
 export type CampaignStatus = "active" | "closable" | "closed"
@@ -52,10 +82,19 @@ export interface Campaign {
   unclaimedCount: number
   /** Allocations already turned into grants. */
   claimed: bigint
+  /** Protocol fees paid on every funding, at create and each top-up. */
+  feesPaid: bigint
+  /** Taken back by the sponsor from grants after their recovery time. */
+  recovered: bigint
   vestCliffMs: number
   vestDurationMs: number
   recoveryAfterMs: number
   claimDeadline: number
+  /**
+   * Publishing must leave participants at least this long to claim, so no
+   * epoch can be published after claimDeadline minus this window.
+   */
+  minClaimWindowMs: number
   epochs: Epoch[]
   status: CampaignStatus
   createdAt: number
@@ -115,6 +154,7 @@ export interface CreateCampaignInput {
   vestDurationMs: number
   recoveryAfterMs: number
   claimDeadline: number
+  minClaimWindowMs: number
 }
 
 export interface CreateCampaignResult extends TxResult {
@@ -139,6 +179,39 @@ export interface CloseResult extends TxResult {
 
 export interface ClaimGrantResult extends TxResult {
   amount: bigint
+}
+
+export interface RecoverGrantResult extends TxResult {
+  /** What the grant still held, now back with the sponsor. */
+  amount: bigint
+}
+
+/** A grant in one of the sponsor's campaigns that still holds funds. */
+export interface RecoverableGrant extends Grant {
+  /** total minus claimed: what recovery would return. */
+  remaining: bigint
+}
+
+/** End-of-epoch totals for the public report, in the reward asset. */
+export interface ReportSnapshot {
+  /** The epoch this snapshot closes. Absent for the totals right now. */
+  epoch?: number
+  at: number
+  /** Published, not yet claimed into grants. */
+  unclaimed: bigint
+  /** In grants, not yet taken by participants. */
+  vesting: bigint
+  /** Taken out of grants by participants. */
+  paidOut: bigint
+  /** Returned to the sponsor from grants after recovery time. */
+  recovered: bigint
+}
+
+export interface CampaignReport {
+  campaign: Campaign
+  snapshots: ReportSnapshot[]
+  /** Unit of the qualifying activity, such as the demo token deposited. */
+  activityUnit: string
 }
 
 /** An asset the sponsor's wallet holds that can fund a campaign. */
@@ -174,4 +247,14 @@ export interface AccrueClient {
   listGrants(participant: string): Promise<Grant[]>
   /** Takes the vested, unclaimed part of a grant. */
   claimGrant(grantRef: string): Promise<ClaimGrantResult>
+
+  /** Grants from this campaign that still hold funds. Recoverable once their recoveryTime passes. */
+  listRecoverableGrants(campaignId: string): Promise<RecoverableGrant[]>
+  /** Sponsor only, after the grant's recovery time: takes back what it still holds. */
+  recoverGrant(grantRef: string): Promise<RecoverGrantResult>
+
+  /** Public, no wallet needed. Resolves to null when no campaign has this ID. */
+  getCampaignReport(campaignId: string): Promise<CampaignReport | null>
+  /** Raw bytes of an epoch's allocation file, to hash in the browser. */
+  fetchAllocationFile(url: string): Promise<Uint8Array>
 }

@@ -1,10 +1,13 @@
 import { AccrueProvider, useAccrue } from "@/accrue/context"
 import { ConnectWallet } from "@/components/connect-wallet"
+import { TxStatus } from "@/components/tx-status"
+import { TxProvider } from "@/hooks/use-tx"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { href, useRoute, type Route } from "@/router"
 import { Landing } from "@/screens/landing"
 import { ParticipantScreen } from "@/screens/participant/participant-screen"
+import { CampaignReportScreen } from "@/screens/report/report-screen"
 import { CampaignDetail } from "@/screens/sponsor/campaign-detail"
 import { CampaignList } from "@/screens/sponsor/campaign-list"
 import { CreateCampaign } from "@/screens/sponsor/create-campaign"
@@ -14,7 +17,9 @@ export function App() {
   return (
     <AccrueProvider>
       <WalletProvider>
-        <Shell />
+        <TxProvider>
+          <Shell />
+        </TxProvider>
       </WalletProvider>
     </AccrueProvider>
   )
@@ -23,7 +28,7 @@ export function App() {
 function Shell() {
   const route = useRoute()
   const client = useAccrue()
-  const section = route.name === "participant" ? "participant" : route.name === "home" || route.name === "not-found" ? null : "sponsor"
+  const section = route.name === "participant" ? "participant" : route.name === "home" || route.name === "not-found" || route.name === "report" ? null : "sponsor"
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-4 sm:px-6">
@@ -31,11 +36,18 @@ function Shell() {
         <a href={href.home} className="rounded-sm text-base font-semibold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           Accrue
         </a>
-        <nav aria-label="Main" className="order-last flex w-full gap-1 sm:order-none sm:w-auto">
+        <nav aria-label="Main" className="order-last -ml-2.5 flex w-full gap-1 sm:order-none sm:ml-0 sm:w-auto">
           <NavLink to={href.sponsor} active={section === "sponsor"}>Sponsor</NavLink>
           <NavLink to={href.participant} active={section === "participant"}>Participant</NavLink>
+          {/* On phones the header row has no room, so the latest transaction sits at the end of the nav row. */}
+          <span className="ml-auto flex items-center sm:hidden">
+            <TxStatus />
+          </span>
         </nav>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex min-w-0 items-center gap-3">
+          <span className="hidden sm:flex">
+            <TxStatus />
+          </span>
           {client.kind === "mock" && (
             <Badge variant="outline" title="Campaigns, Allocations and Grants on this page are demo data. Nothing is sent to the chain.">
               Demo data
@@ -79,6 +91,8 @@ function Screen({ route }: { route: Route }) {
       return <CampaignDetail key={route.id} id={route.id} />
     case "participant":
       return <ParticipantScreen />
+    case "report":
+      return <CampaignReportScreen key={route.id} id={route.id} />
     case "not-found":
       return (
         <div className="grid gap-2">

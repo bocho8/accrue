@@ -1,6 +1,6 @@
 import type { Campaign, CampaignStatus } from "@/accrue/client"
 import { Badge } from "@/components/ui/badge"
-import { formatDuration, shorten } from "@/lib/format"
+import { assetName, formatDuration, shorten } from "@/lib/format"
 
 const statusLabel: Record<CampaignStatus, string> = {
   active: "Open for claims",
@@ -14,7 +14,7 @@ export function CampaignStatusBadge({ status }: { status: CampaignStatus }) {
 
 /** Campaigns have no name on chain, so the reward asset and token ID stand in for one. */
 export function campaignTitle(c: Pick<Campaign, "rewardAsset">): string {
-  return `${c.rewardAsset.ticker} campaign`
+  return `${assetName(c.rewardAsset)} campaign`
 }
 
 export function CampaignId({ id }: { id: string }) {
@@ -25,7 +25,21 @@ export function CampaignId({ id }: { id: string }) {
   )
 }
 
-export function scheduleSummary(c: Pick<Campaign, "vestCliffMs" | "vestDurationMs" | "recoveryAfterMs">): string {
-  const cliff = c.vestCliffMs > 0 ? `${formatDuration(c.vestCliffMs)} cliff, then vests` : "Vests"
-  return `${cliff} over ${formatDuration(c.vestDurationMs)}. Recovery ${formatDuration(c.recoveryAfterMs)} after vesting ends.`
+/** Each grant's schedule as three chips: cliff, vesting length, wait until recovery. */
+export function ScheduleChips({ campaign: c }: { campaign: Pick<Campaign, "vestCliffMs" | "vestDurationMs" | "recoveryAfterMs"> }) {
+  const chips = [
+    ["Cliff", c.vestCliffMs === 0 ? "None" : formatDuration(c.vestCliffMs)],
+    ["Vesting", formatDuration(c.vestDurationMs)],
+    ["Recovery", `+${formatDuration(c.recoveryAfterMs)}`],
+  ]
+  return (
+    <dl aria-label="Grant schedule" className="flex flex-wrap gap-1.5 text-xs">
+      {chips.map(([k, v]) => (
+        <div key={k} className="flex gap-1.5 rounded-md bg-muted px-2 py-1">
+          <dt className="text-foreground/70">{k}</dt>
+          <dd className="font-medium tabular-nums">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  )
 }

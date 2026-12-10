@@ -1,8 +1,11 @@
 import { ArrowRight, Wallet } from "lucide-react"
+import type { Campaign } from "@/accrue/client"
 import { useAccrue } from "@/accrue/context"
+import { ErrorState } from "@/components/states"
 import { Skeleton } from "@/components/ui/skeleton"
 import { StackedBar } from "@/components/viz/bar"
 import { useAsync } from "@/hooks/use-async"
+import { formatCount } from "@/lib/format"
 import { vestingAt } from "@/lib/vesting"
 import { href } from "@/router"
 import { PoolBar } from "@/screens/sponsor/campaign-viz"
@@ -12,14 +15,17 @@ const tile =
   "group grid content-start gap-5 rounded-xl border p-5 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
 
 export function Landing() {
+  const client = useAccrue()
+  const campaigns = useAsync(() => client.listCampaigns(), [client])
   return (
     <div className="grid gap-8">
       <div className="grid gap-1">
         <h1 className="text-3xl font-semibold tracking-tight">Accrue</h1>
         <p className="text-muted-foreground">Vested reward campaigns on Cardano</p>
       </div>
+      {campaigns.status === "error" && <ErrorState error={campaigns.error} onRetry={campaigns.reload} />}
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
-        <SponsorTile />
+        <SponsorTile campaigns={campaigns.data} />
         <ParticipantTile />
       </div>
     </div>
@@ -35,23 +41,21 @@ function TileHead({ title }: { title: string }) {
   )
 }
 
-function SponsorTile() {
-  const client = useAccrue()
-  const campaigns = useAsync(() => client.listCampaigns(), [client])
-  const list = campaigns.data ?? []
+function SponsorTile({ campaigns }: { campaigns?: Campaign[] }) {
+  const list = campaigns ?? []
   const open = list.filter((c) => c.status === "active").length
 
   return (
-    <a href={href.sponsor} className={tile} aria-label={campaigns.data ? `Sponsor: ${list.length} campaigns, ${open} open` : "Sponsor"}>
+    <a href={href.sponsor} className={tile}>
       <TileHead title="Sponsor" />
       <span className="flex items-baseline gap-2">
-        <span className="text-5xl leading-none font-semibold tabular-nums">{campaigns.data ? list.length : "…"}</span>
-        {campaigns.data && <span className="text-sm text-muted-foreground">campaigns, {open} open</span>}
+        <span className="text-5xl leading-none font-semibold tabular-nums">{campaigns ? formatCount(list.length) : "…"}</span>
+        {campaigns && <span className="text-sm text-muted-foreground">campaigns, {formatCount(open)} open</span>}
       </span>
       <span className="grid gap-2.5">
-        {!campaigns.data && <Skeleton className="h-2 w-full" />}
+        {!campaigns && <Skeleton className="h-2 w-full" />}
         {list.slice(0, 4).map((c) => (
-          <PoolBar key={c.id} campaign={c} compact />
+          <PoolBar key={c.id} campaign={c} compact decorative />
         ))}
       </span>
     </a>
@@ -66,7 +70,7 @@ function ParticipantTile() {
   const now = Date.now()
 
   return (
-    <a href={href.participant} className={tile} aria-label={wallet ? `Participant: ${grants.data?.length ?? 0} grants` : "Participant: connect a wallet"}>
+    <a href={href.participant} className={tile}>
       <TileHead title="Participant" />
       {!wallet ? (
         <span className="flex items-center gap-3 text-muted-foreground">
@@ -76,7 +80,7 @@ function ParticipantTile() {
       ) : (
         <>
           <span className="flex items-baseline gap-2">
-            <span className="text-5xl leading-none font-semibold tabular-nums">{grants.data?.length ?? "…"}</span>
+            <span className="text-5xl leading-none font-semibold tabular-nums">{grants.data ? formatCount(grants.data.length) : "…"}</span>
             <span className="text-sm text-muted-foreground">grants</span>
           </span>
           <span className="grid gap-2.5">
@@ -85,6 +89,7 @@ function ParticipantTile() {
               return (
                 <StackedBar
                   key={g.ref}
+                  decorative
                   className="h-2"
                   label={`Grant ${Math.round(v.fraction * 100)}% vested`}
                   segments={[

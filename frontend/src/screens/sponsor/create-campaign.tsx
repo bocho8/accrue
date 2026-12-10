@@ -1,8 +1,9 @@
-import { useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState, type FormEvent } from "react"
 import { ArrowLeft, ArrowRight, Wallet } from "lucide-react"
 import type { CreateCampaignResult, FundingAsset } from "@/accrue/client"
 import { useAccrue } from "@/accrue/context"
 import { ConnectWallet } from "@/components/connect-wallet"
+import { AmountInput } from "@/components/amount-input"
 import { FeeSummary, useFeeQuote } from "@/components/fee-summary"
 import { FormField } from "@/components/form-field"
 import { PageHeader } from "@/components/page"
@@ -22,7 +23,7 @@ import {
 import { useAsync } from "@/hooks/use-async"
 import { useTx } from "@/hooks/use-tx"
 import { parseAmount } from "@/lib/amount"
-import { DAY, formatToken } from "@/lib/format"
+import { DAY, assetName, formatDateTime, formatToken } from "@/lib/format"
 import { href } from "@/router"
 import { useWallet } from "@/wallet/wallet"
 
@@ -68,6 +69,7 @@ export function CreateCampaignForm({ assets, canSign }: { assets: FundingAsset[]
   const [duration, setDuration] = useState("90")
   const [recovery, setRecovery] = useState("30")
   const [deadline, setDeadline] = useState(() => toDateInput(Date.now() + 90 * DAY))
+  const [claimWindow, setClaimWindow] = useState("14")
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [submitAttempted, setSubmitAttempted] = useState(false)
 
@@ -79,6 +81,7 @@ export function CreateCampaignForm({ assets, canSign }: { assets: FundingAsset[]
   const cliffDays = parseDays(cliff, { allowZero: true })
   const durationDays = parseDays(duration, { allowZero: false })
   const recoveryDays = parseDays(recovery, { allowZero: true })
+  const windowDays = parseDays(claimWindow, { allowZero: true })
   // The date input gives a calendar day. The deadline is the end of that day in UTC.
   const deadlineMs = deadline ? Date.parse(`${deadline}T23:59:59Z`) : NaN
 
@@ -89,17 +92,31 @@ export function CreateCampaignForm({ assets, canSign }: { assets: FundingAsset[]
     duration: typeof durationDays === "string" ? durationDays : null,
     recovery: typeof recoveryDays === "string" ? recoveryDays : null,
     deadline: Number.isNaN(deadlineMs) ? "Choose a date." : deadlineMs <= Date.now() ? "The claim deadline must be in the future." : null,
+    claimWindow:
+      typeof windowDays === "string"
+        ? windowDays
+        : !Number.isNaN(deadlineMs) && deadlineMs - windowDays * DAY <= Date.now()
+          ? "The claim window must end before the claim deadline."
+          : null,
   }
   const show = (field: keyof typeof errors) => (touched[field] || submitAttempted ? errors[field] : null)
   const valid = Object.values(errors).every((e) => e === null) && poolValue !== null && quote !== null
 
   const send = useMemo(() => client.createCampaign.bind(client), [client])
-  const tx = useTx<CreateCampaignResult, Parameters<typeof send>>(send)
+  const tx = useTx<CreateCampaignResult, Parameters<typeof send>>("create", send, {
+    label: "Create campaign",
+  })
+  // A finished create from an earlier visit shouldn't lock this new form.
+  const { reset } = tx
+  useEffect(() => {
+    if (tx.state.status !== "pending") reset()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
     setSubmitAttempted(true)
-    if (!valid || !selected || poolValue === null) return
+    if (!valid || !selected || poolValue === null || locked) return
     tx.run({
       rewardAsset: selected.asset,
       poolAmount: poolValue,
@@ -107,6 +124,7 @@ export function CreateCampaignForm({ assets, canSign }: { assets: FundingAsset[]
       vestDurationMs: (durationDays as number) * DAY,
       recoveryAfterMs: (recoveryDays as number) * DAY,
       claimDeadline: deadlineMs,
+      minClaimWindowMs: (windowDays as number) * DAY,
     })
   }
 
@@ -115,19 +133,20 @@ export function CreateCampaignForm({ assets, canSign }: { assets: FundingAsset[]
 
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
-      <fieldset disabled={locked} className="grid content-start gap-6">
+      {/* Fields go read-only while the wallet signs, so focus stays where it was. */}
+      <fieldset className="grid min-w-0 content-start gap-6">
         <legend className="sr-only">Campaign settings</legend>
         <div className="grid gap-6 sm:grid-cols-2">
           <div className="grid gap-2">
-            <Select value={assetKey} onValueChange={(v) => setAssetKey(String(v ?? ""))} disabled={locked}>
+            <Select value={assetKey} onValueChange={(v) => setAssetKey(String(v ?? ""))} readOnly={locked}>
               <SelectFieldLabel>Asset</SelectFieldLabel>
-              <SelectTrigger className="w-full">
+              <SelectTrigger className="w-full min-w-0 data-[size=default]:h-10">
                 <SelectValue placeholder="Choose an asset" />
               </SelectTrigger>
               <SelectContent>
                 {assets.map((a) => (
                   <SelectItem key={keyOf(a)} value={keyOf(a)}>
-                    {a.asset.ticker}
+                    <span className="truncate">{a.asset.kind === "ada" ? "₳ ADA" : assetName(a.asset)}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -140,31 +159,17 @@ export function CreateCampaignForm({ assets, canSign }: { assets: FundingAsset[]
           </div>
           <FormField label="Reward pool" error={show("pool")}>
             {(ids) => (
-              <div className="relative">
-                <Input
-                  {...ids}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  placeholder="250,000"
-                  value={pool}
-                  onChange={(e) => setPool(e.target.value)}
-                  onBlur={blur("pool")}
-                  className="h-10 pr-16 text-lg tabular-nums md:text-lg"
-                />
-                <span aria-hidden className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-sm text-muted-foreground">
-                  {selected?.asset.ticker}
-                </span>
-              </div>
+              <AmountInput {...ids} ticker={selected?.asset.ticker} placeholder="250,000" readOnly={locked} value={pool} onChange={(e) => setPool(e.target.value)} onBlur={blur("pool")} />
             )}
           </FormField>
         </div>
 
-        <fieldset className="grid gap-4">
+        <fieldset className="grid min-w-0 gap-4">
           <legend className="mb-1 text-base font-semibold">Grant schedule</legend>
           <div className="grid grid-cols-3 gap-3 sm:gap-6">
-            <DaysField label="Cliff" value={cliff} onChange={setCliff} onBlur={blur("cliff")} error={show("cliff")} />
-            <DaysField label="Vesting" value={duration} onChange={setDuration} onBlur={blur("duration")} error={show("duration")} />
-            <DaysField label="Recovery" value={recovery} onChange={setRecovery} onBlur={blur("recovery")} error={show("recovery")} />
+            <DaysField label="Cliff" readOnly={locked} value={cliff} onChange={setCliff} onBlur={blur("cliff")} error={show("cliff")} />
+            <DaysField label="Vesting" readOnly={locked} value={duration} onChange={setDuration} onBlur={blur("duration")} error={show("duration")} />
+            <DaysField label="Recovery" readOnly={locked} value={recovery} onChange={setRecovery} onBlur={blur("recovery")} error={show("recovery")} />
           </div>
           <SchedulePreview
             cliff={typeof cliffDays === "number" ? cliffDays : 0}
@@ -173,12 +178,13 @@ export function CreateCampaignForm({ assets, canSign }: { assets: FundingAsset[]
           />
         </fieldset>
 
-        <div className="sm:max-w-[calc(50%-0.75rem)]">
-          <FormField label="Claim deadline" hint="End of day, UTC" error={show("deadline")}>
+        <div className="grid gap-6 sm:grid-cols-2">
+          <FormField label="Claim deadline" error={show("deadline")} hint={Number.isNaN(deadlineMs) ? "End of day, UTC" : formatDateTime(deadlineMs)}>
             {(ids) => (
-              <Input {...ids} type="date" value={deadline} min={toDateInput(Date.now() + DAY)} onChange={(e) => setDeadline(e.target.value)} onBlur={blur("deadline")} className="tabular-nums" />
+              <Input {...ids} type="date" readOnly={locked} value={deadline} min={toDateInput(Date.now() + DAY)} onChange={(e) => setDeadline(e.target.value)} onBlur={blur("deadline")} className="h-10 tabular-nums" />
             )}
           </FormField>
+          <DaysField label="Claim window" hint="Final days with no publishing" readOnly={locked} value={claimWindow} onChange={setClaimWindow} onBlur={blur("claimWindow")} error={show("claimWindow")} />
         </div>
       </fieldset>
 
@@ -186,7 +192,7 @@ export function CreateCampaignForm({ assets, canSign }: { assets: FundingAsset[]
         <h2 className="text-base font-semibold">You pay</h2>
         {selected && <FeeSummary asset={selected.asset} quote={quote} stale={stale} error={quoteError} />}
         {canSign ? (
-          <TxAction state={tx.state} type="submit" size="lg" className="[&>button]:flex-1" disabled={locked} aria-disabled={!valid || undefined}>
+          <TxAction state={tx.state} type="submit" size="lg" className="[&>button]:flex-1" disabled={locked}>
             Sign and create
           </TxAction>
         ) : (
@@ -203,12 +209,12 @@ export function CreateCampaignForm({ assets, canSign }: { assets: FundingAsset[]
   )
 }
 
-function DaysField(props: { label: string; value: string; onChange: (v: string) => void; onBlur: () => void; error: string | null }) {
+function DaysField(props: { label: string; hint?: string; value: string; readOnly?: boolean; onChange: (v: string) => void; onBlur: () => void; error: string | null }) {
   return (
-    <FormField label={props.label} error={props.error}>
+    <FormField label={props.label} hint={props.hint} error={props.error}>
       {(ids) => (
         <div className="relative">
-          <Input {...ids} type="number" min={0} step="any" inputMode="decimal" value={props.value} onChange={(e) => props.onChange(e.target.value)} onBlur={props.onBlur} className="pr-9 tabular-nums" />
+          <Input {...ids} type="number" min={0} step="any" inputMode="decimal" readOnly={props.readOnly} value={props.value} onChange={(e) => props.onChange(e.target.value)} onBlur={props.onBlur} className="h-10 pr-9 tabular-nums" />
           <span aria-hidden className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-sm text-muted-foreground">
             d
           </span>

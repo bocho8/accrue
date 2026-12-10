@@ -48,7 +48,25 @@ export function shorten(value: string, head = 10, tail = 6): string {
 }
 
 export function plural(n: number, one: string, many: string): string {
-  return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`
+  return `${formatCount(n)} ${n === 1 ? one : many}`
 }
 
 export { DAY }
+
+/** Ada shows as ADA in names and ₳ next to amounts; native tokens use their ticker for both. */
+export function assetName(asset: RewardAsset): string {
+  return asset.kind === "ada" ? "ADA" : asset.ticker
+}
+
+export function formatCount(n: number): string {
+  return n.toLocaleString("en-US")
+}
+
+/**
+ * An amount cut to two decimals, except that a positive amount that would
+ * show as 0 shows as "<0.01", so a button never offers to claim zero.
+ */
+export function formatShort(quantity: bigint, decimals: number): string {
+  const text = formatAmount(quantity, decimals, { maxFractionDigits: 2 })
+  return quantity > 0n && text === "0" ? "<0.01" : text
+}

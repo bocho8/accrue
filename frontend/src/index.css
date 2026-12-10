@@ -4,6 +4,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
 /* Dark mode follows the OS setting. No toggle, so no flash on load. */
 @custom-variant dark (@media (prefers-color-scheme: dark));
@@ -11,7 +12,7 @@
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
     /* Strong ease-out: movement starts at once, so a press or popup reads as instant. */
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --color-sidebar-ring: var(--sidebar-ring);
@@ -23,6 +24,10 @@
     --color-sidebar-foreground: var(--sidebar-foreground);
     --color-sidebar: var(--sidebar);
     --color-chart-5: var(--chart-5);
+    --color-report-paid: var(--report-paid);
+    --color-report-vesting: var(--report-vesting);
+    --color-report-unclaimed: var(--report-unclaimed);
+    --color-report-recovered: var(--report-recovered);
     --color-chart-4: var(--chart-4);
     --color-chart-3: var(--chart-3);
     --color-chart-2: var(--chart-2);
@@ -80,6 +85,14 @@
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
     --radius: 0.625rem;
+    /* Report chart: one green ramp for the participant side, dark = done,
+       plus grey for what went back to the sponsor. Checked with the dataviz
+       validator against this surface (CVD and normal-vision pass; the lightest
+       step is under 3:1, so the chart ships with a table view). */
+    --report-paid: oklch(0.45 0.11 166);
+    --report-vesting: oklch(0.64 0.13 166);
+    --report-unclaimed: oklch(0.82 0.08 166);
+    --report-recovered: oklch(0.6 0 0);
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: oklch(0.205 0 0);
@@ -123,6 +136,10 @@
         --sidebar-accent-foreground: oklch(0.985 0 0);
         --sidebar-border: oklch(1 0 0 / 10%);
         --sidebar-ring: oklch(0.556 0 0);
+        --report-paid: oklch(0.8 0.15 164);
+        --report-vesting: oklch(0.62 0.12 166);
+        --report-unclaimed: oklch(0.45 0.08 168);
+        --report-recovered: oklch(0.6 0 0);
   }
 }
 
@@ -158,5 +175,14 @@
     -45deg,
     color-mix(in oklch, var(--foreground) 14%, transparent) 0 2px,
     transparent 2px 6px
+  );
+}
+
+/* Vertical rules for the wait between a grant's end and its recovery time. */
+@utility grace {
+  background-image: repeating-linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--foreground) 22%, transparent) 0 1px,
+    transparent 1px 4px
   );
 }

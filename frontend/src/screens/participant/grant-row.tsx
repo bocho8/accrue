@@ -1,25 +1,28 @@
-import type { Grant } from "@/accrue/client"
+import { useMemo } from "react"
+import { ChartColumn, Lock } from "lucide-react"
+import type { ClaimGrantResult, Grant } from "@/accrue/client"
+import { useAccrue } from "@/accrue/context"
 import { TxAction } from "@/components/tx-action"
+import { buttonVariants } from "@/components/ui/button"
 import { Legend } from "@/components/viz/bar"
 import { Timeline } from "@/components/viz/timeline"
-import type { TxState } from "@/hooks/use-tx"
 import { useNow } from "@/hooks/use-now"
+import { useTx } from "@/hooks/use-tx"
 import { formatAmount } from "@/lib/amount"
-import { formatDate, formatToken, shorten } from "@/lib/format"
+import { formatDate, formatShort, formatToken, shorten } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import { vestingAt } from "@/lib/vesting"
-import type { ClaimGrantResult } from "@/accrue/client"
+import { href } from "@/router"
 
-export function GrantRow({
-  grant: g,
-  state,
-  disabled,
-  onClaim,
-}: {
-  grant: Grant
-  state: TxState<ClaimGrantResult>
-  disabled: boolean
-  onClaim: () => void
-}) {
+/** The key for the wait before recovery: the grace fill ending in the dashed recovery line. */
+function RecoverySwatch() {
+  return <span aria-hidden className="grace h-3 w-2.5 shrink-0 border-r-2 border-dashed border-foreground/60 bg-foreground/5" />
+}
+
+export function GrantRow({ grant: g, fresh = false, onClaimed }: { grant: Grant; fresh?: boolean; onClaimed: () => void }) {
+  const client = useAccrue()
+  const send = useMemo(() => client.claimGrant.bind(client), [client])
+  const tx = useTx<ClaimGrantResult, [string]>(`grant:${g.ref}`, send, { label: `Claim from grant`, onSubmitted: onClaimed })
   const now = useNow()
   const v = vestingAt(g, now)
   const asset = g.rewardAsset
@@ -32,20 +35,36 @@ export function GrantRow({
   const label =
     `Vesting ${formatDate(g.start)} to ${formatDate(g.end)}` +
     (g.start > g.vestStart ? `, after a cliff from ${formatDate(g.vestStart)}` : "") +
-    `. ${formatToken(g.claimed, asset)} claimed, ${formatToken(v.claimable, asset)} available, ${formatToken(v.locked, asset)} locked.` +
+    `. ${formatToken(g.claimed, asset)} claimed, ${formatToken(v.claimable, asset)} vested and unclaimed, ${formatToken(v.locked, asset)} locked.` +
     ` Recovery from ${formatDate(g.recoveryTime)}.`
 
   return (
-    <li className="grid gap-4 px-4 py-5">
+    <li
+      className={cn(
+        "grid gap-4 px-4 py-5 transition-colors duration-700 ease-out motion-reduce:transition-none",
+        fresh && "bg-primary/8"
+      )}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-0.5">
           <p className="text-2xl leading-none font-semibold tabular-nums">
             {amount(g.total)} <span className="text-base font-medium text-muted-foreground">{asset.ticker}</span>
           </p>
-          <p className="font-mono text-xs text-muted-foreground">{shorten(g.campaignId, 8, 6)}</p>
+          <p className="flex items-center gap-1 text-xs text-muted-foreground">
+            <span className="font-mono">{shorten(g.campaignId, 8, 6)}</span>
+            <a href={href.report(g.campaignId)} className={cn(buttonVariants({ variant: "ghost", size: "xs" }), "text-muted-foreground")}>
+              <ChartColumn aria-hidden />
+              Report
+            </a>
+          </p>
         </div>
-        <TxAction state={state} onClick={onClaim} disabled={disabled || v.claimable === 0n || left === 0n}>
-          {left === 0n ? "Claimed" : `Claim ${amount(v.claimable)}`}
+        <TxAction
+          state={tx.state}
+          onClick={() => tx.run(g.ref)}
+          icon={left > 0n && v.claimable === 0n ? <Lock aria-hidden /> : undefined}
+          disabled={tx.pending || v.claimable === 0n || left === 0n}
+        >
+          {left === 0n ? "Claimed" : v.claimable === 0n ? "Claim" : `Claim ${formatShort(v.claimable, asset.decimals)}`}
         </TxAction>
       </div>
 
@@ -56,29 +75,25 @@ export function GrantRow({
         zones={[
           { key: "cliff", from: g.vestStart, to: g.start, tone: "hatch" },
           { key: "claimed", from: g.start, to: claimedAt, tone: "done" },
-          { key: "available", from: claimedAt, to: vestedAt, tone: "waiting" },
+          { key: "vested", from: claimedAt, to: vestedAt, tone: "waiting" },
+          { key: "grace", from: g.end, to: g.recoveryTime, tone: "grace" },
         ]}
         markers={[
           { key: "start", at: g.start, variant: "accent", caption: formatDate(g.start) },
           { key: "end", at: g.end, variant: "accent", caption: formatDate(g.end) },
           { key: "now", at: now, flag: "Now" },
-          { key: "recovery", at: g.recoveryTime, variant: "dashed" },
+          { key: "recovery", at: g.recoveryTime, variant: "dashed", caption: formatDate(g.recoveryTime) },
         ]}
       />
 
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <Legend
-          items={[
-            { key: "claimed", tone: "done", label: "Claimed", value: amount(g.claimed) },
-            { key: "available", tone: "waiting", label: "Available", value: amount(v.claimable) },
-            { key: "locked", tone: "rest", label: "Locked", value: amount(v.locked) },
-          ]}
-        />
-        <p className="text-xs text-muted-foreground tabular-nums">
-          <span className="mr-1.5 inline-block w-3 border-t-2 border-dashed border-foreground/50 align-middle" aria-hidden />
-          Recovery {formatDate(g.recoveryTime)}
-        </p>
-      </div>
+      <Legend
+        items={[
+          { key: "claimed", tone: "done", label: "Claimed", value: amount(g.claimed) },
+          { key: "vested", tone: "waiting", label: "Vested", value: formatShort(v.claimable, asset.decimals) },
+          { key: "locked", tone: "rest", label: "Locked", value: amount(v.locked) },
+          { key: "recovery", swatch: <RecoverySwatch />, label: "Until recovery" },
+        ]}
+      />
     </li>
   )
 }
