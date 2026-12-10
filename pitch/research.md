@@ -74,7 +74,7 @@ Why 1%:
 
 - It sits between the reference points. Streamflow's vesting fee is 0.19%, Merkl's airdrop fee 0.5%, its encompassing campaigns 1.5%, its standard campaigns 3% to 1.5% (C1, C2, C10). Accrue does what a Merkl campaign does plus vesting, at a third of Merkl's entry rate.
 - One rule fits on a slide and a validator checks it. Tiers like Merkl's need off-chain accounting of each sponsor's history, which the validator cannot see.
-- It is paid once, by the sponsor, at funding. The participant pays only the Cardano fee to claim. On today's Cardano tools the participant pays the operator on every claim (C16 to C18).
+- It is paid once, by the sponsor, at funding, on top of the reward pool from the sponsor's own budget. It never reduces what participants receive. The participant pays only the Cardano fee to claim. On today's Cardano tools the participant pays the operator on every claim (C16 to C18).
 - Settings lets us change it with notice through the propose, delay, apply flow. A tiered or lower rate for a treasury program is a Settings change, not a redeploy.
 
 What 1% does not do: it does not cover a maintainer at Cardano's current volume. See the model below.
@@ -159,6 +159,30 @@ A permissionless submitter service that batches claims for sponsors who do not r
 - Infrastructure: from the first sponsor at $146k a year of funded rewards, or the first hosted campaign.
 - Part-time maintainer: base volume plus six hosted campaigns, or PRIME 25% plus four.
 - Full-time maintainer: not in year one on Cardano volume we can see. It needs a second chain of sponsors or a larger Cardano incentive market than today's.
+
+## Scale at 10,000 participants
+
+Each shard is one UTxO, and every claim transaction spends it. Claims on one shard are therefore sequential. Different shards claim in parallel.
+
+Variables: P participants, K shards, N claims per transaction (capped by the execution budget, measured on devnet [TBD]).
+
+- Transactions in total: ceil(P / N).
+- Sequential transactions per shard: ceil(P / (K × N)).
+- Wall time, assuming one transaction per shard per block at about 20 seconds a block: per-shard transactions × 20 s. Chaining transactions in the mempool can beat this. We have not measured it.
+
+| N | K | Transactions in total | Per shard | Wall time, one per block |
+|---|---|---|---|---|
+| 10 | 8 | 1,000 | 125 | about 42 minutes |
+| 20 | 8 | 500 | 63 | about 21 minutes |
+
+Transaction fees per claim: [TBD: measured on devnet].
+
+Min-ADA: for token rewards each grant needs about 1.2 to 1.5 ADA min-UTxO, fronted by the submitter. At 10,000 participants and about 1.3 ADA that is about 13,000 ADA, about $1,680 at $0.1294 (M4). It is not a cost to participants. The ADA stays in each grant and goes to the participant with the reward. For ADA rewards the grant's own ADA counts toward the minimum, so allocations below about 1 ADA need a floor or a roll-over rule [TBD: rule].
+
+Indexer requirements:
+
+- Finality depth before publishing. The indexer waits a fixed number of blocks after the epoch ends before it computes allocations [TBD: depth]. Cardano's security parameter k = 2,160 blocks, about 12 hours, is the hard bound for rollback safety.
+- Deterministic rounding. Integer pro-rata amounts rounded down, a fixed rule for the remainder, a fixed sort order and a fixed shard assignment by key. With those, anyone with the same chain data recomputes the same shard roots.
 
 ## Risks
 

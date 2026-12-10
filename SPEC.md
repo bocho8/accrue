@@ -18,9 +18,9 @@ Working name. Cardano DevX Hackathon 2026, challenge 1 (vested reward campaigns)
 | `just build` and `just test` pass, devnet e2e included | The e2e test runs the full campaign lifecycle on Yaci. |
 | Tests for our own validators | Aiken unit and property tests for every redeemer, including the attacks in the threat model. |
 | Validators on preprod, addresses and policy IDs in README | `just deploy-preprod` prints them. Copy them into README by hand before the freeze. |
-| Frontend on preprod with one command | `just frontend`. `.env.example` lists `DEMETER_API_KEY`. |
+| Frontend on preprod with one command, accepts a provider key you supply (Blockfrost or Koios) | `just frontend`. `.env.example` lists `VITE_PROVIDER` (`blockfrost`, `koios` or `demeter`) and `VITE_PROVIDER_KEY`. Blockfrost takes a project ID, Koios takes an optional bearer token, and Demeter takes its key against its Blockfrost-compatible URL. |
 | Kickoff form by 10 Dec 23:59 UTC | Submit right after commit 1. |
-| Freeze 13 Dec 18:00 UTC | The judged commit has the pitch PDF in `pitch/`. |
+| Freeze 13 Dec 18:00 UTC | The judged commit has the pitch PDF in `pitch/`. Pre-screening is 14 Dec. A team not asked to present may still upload the PDF until 15 Dec 18:00 UTC, the only change accepted after the freeze. |
 | No instructions aimed at automated reviewers | Delete the generated `AGENTS.md` and `CLAUDE.md` before the freeze, or keep them strictly about building the repo. |
 
 ## Decision scores
