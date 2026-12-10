@@ -1,11 +1,12 @@
-// Library entry point. Re-exports the framework-agnostic core so the package
-// can be imported from a backend or a frontend:
-//
-//   import { GiftCardContract, ProtocolSettings } from "accrue-off-chain";
-//
-// Node-only helpers (reading the blueprint from disk, building a wallet from
-// environment variables, persisting the Settings deployment) live behind the
-// "accrue-off-chain/node" subpath so they never reach a browser
-// bundle.
-export * from "./contract.js";
+// Library entry point, safe for a browser bundle: no Node-only imports.
+// Node helpers (env, deployment file, mnemonic wallet) are under "./node".
+export * from "./allocations.js";
+export * from "./blueprint.js";
+export * from "./campaign.js";
+export * from "./encoding.js";
+export * from "./grants.js";
+export * from "./indexer.js";
 export * from "./settings.js";
+export * from "./deployment.js";
+export { type AccrueClient, type AllocationStore, createLiveClient, type LiveClientOptions } from "./client.js";
+export * from "./demo.js";

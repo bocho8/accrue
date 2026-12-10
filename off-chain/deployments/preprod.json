@@ -1,0 +1,46 @@
+{
+  "network": "preprod",
+  "settings": {
+    "seedUtxo": {
+      "txHash": "49a7202f316a1d407f9960aa2c09e8ae119a00be60e8e698bfa6b34bba686929",
+      "outputIndex": 0
+    },
+    "authKeyHash": "e65a2601e0b2672678cb4ae14ae2a1b287a974ead5ac1ab6d47932b1",
+    "applyDelay": 0
+  },
+  "settingsNft": {
+    "policyId": "c67c6b772da041bbd112f8a2cf62bc878f29e4ef50e28a5893e34987",
+    "tokenName": "73657474696e6773"
+  },
+  "settingsAddress": "addr_test1wrr8c6mh9ksyrw73ztu29nmzhjrc720yaagw9zjcj035npc5nqef2",
+  "campaignScriptHash": "bcc9f2bf1528d59b89faaa5a0c0ea94c85c23e83187cdaad8a294762",
+  "campaignAddress": "addr_test1wz7vnu4lz55dtxufl2495rqw49xgts37svv8ek4d3g55wcs5mpva7",
+  "vestingScriptHash": "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1",
+  "vestingAddress": "addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq",
+  "referenceScript": {
+    "txHash": "36511bd26ca44cd2ca2a0da5ff290d5ae580eb4512ada72924f1e845095a171a",
+    "outputIndex": 0
+  },
+  "campaigns": [
+    {
+      "id": "550cb8cedfbb6ab4cdde255bc00ed050ba484dbba65f4d96a974556c",
+      "createTx": "2649bbbf4897611ef090090827d3df3a4585aa32953b22b771fe5cda2070606d",
+      "reward": {
+        "policyId": "7397b80b23f2913ae4b3d44846896b23c47ce7735202259cf7904067",
+        "assetName": "414343525545"
+      },
+      "deposits": {
+        "address": "addr_test1wpee0wqty0efzwhyk02ys35fdv3ugl88wdfqyfvu77gyqecqrgq6k",
+        "unit": "7397b80b23f2913ae4b3d44846896b23c47ce7735202259cf7904067414343525545"
+      },
+      "firstEpochStart": 1796927581000,
+      "epochLengthMs": 86400000,
+      "epochBudget": "10000000000",
+      "shards": 2
+    }
+  ],
+  "demoToken": {
+    "policyId": "7397b80b23f2913ae4b3d44846896b23c47ce7735202259cf7904067",
+    "assetName": "414343525545"
+  }
+}

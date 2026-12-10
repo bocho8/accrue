@@ -28,6 +28,16 @@ test-off-chain:
     @echo '{{BOLD + CYAN}}▶ off-chain · testing · MeshJS{{NORMAL}}'
     @just -f off-chain/Justfile test
 
+# Accrue operations, run from the off-chain component. See off-chain/Justfile.
+deploy-preprod:
+    @just -f off-chain/Justfile deploy-preprod
+
+publish-epoch campaign epoch:
+    @just -f off-chain/Justfile publish-epoch {{campaign}} {{epoch}}
+
+claim-all campaign:
+    @just -f off-chain/Justfile claim-all {{campaign}}
+
 # --- Devnet (Yaci DevKit) ---
 test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
