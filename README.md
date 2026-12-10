@@ -97,7 +97,22 @@ accrue/
 └── pitch/        Pitch deck and sources
 ```
 
-The project started from `cardano-init --contracts-library --devnet yaci`. The ContractsLibrary scripts are pre-release and not audited.
+## Built here and reused
+
+Everything was written during the hackathon, starting 10 Dec 2026, except the items in the reused list.
+
+Built during the hackathon:
+- The campaign validator in `on-chain/` and its tests: mint and spend handlers, shards, claim checks, fee, close and recovery rules.
+- The off-chain library and CLI in `off-chain/`: transaction builders, allocation tries and files, Koios and Yaci indexers, the preprod deployment and demo.
+- The devnet lifecycle test and claim-batch measurements in `devnet/`.
+- The frontend in `frontend/`.
+- SPEC.md, GLOSSARY.md, spec/campaign.md and the pitch.
+
+Reused, unchanged:
+- The project scaffold from `cardano-init --contracts-library --devnet yaci` (the first commit), including the devnet scripts.
+- ContractsLibrary linear vesting and Settings: `input-output-hk/contracts-library-aiken` on-chain and `@contracts-library/meshjs` off-chain. Pre-release and not audited.
+- `aiken-lang/merkle-patricia-forestry`, on-chain and its JavaScript package off-chain.
+- `aiken-lang/stdlib`, `aiken-lang/fuzz`, MeshJS, shadcn/ui and ui-sdk.
 
 ## License
 
