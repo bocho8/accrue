@@ -122,8 +122,8 @@ export interface Grant {
   total: bigint
   /** Vested amount at the time of the read. Use vestingAt() for a live value. */
   vested: bigint
-  /** Already taken out of the grant by the participant. */
-  claimed: bigint
+  /** Already withdrawn from the grant by the participant. */
+  withdrawn: bigint
   /** The allocation's vest start. The cliff runs from here to `start`. */
   vestStart: number
   /** Vesting starts here (vest start plus cliff) and is linear until `end`. */
@@ -177,7 +177,7 @@ export interface CloseResult extends TxResult {
   returned: bigint
 }
 
-export interface ClaimGrantResult extends TxResult {
+export interface WithdrawResult extends TxResult {
   amount: bigint
 }
 
@@ -188,28 +188,39 @@ export interface RecoverGrantResult extends TxResult {
 
 /** A grant in one of the sponsor's campaigns that still holds funds. */
 export interface RecoverableGrant extends Grant {
-  /** total minus claimed: what recovery would return. */
+  /** total minus withdrawn: what recovery would return. */
   remaining: bigint
 }
 
-/** End-of-epoch totals for the public report, in the reward asset. */
-export interface ReportSnapshot {
-  /** The epoch this snapshot closes. Absent for the totals right now. */
-  epoch?: number
-  at: number
+/**
+ * Where one published epoch's rewards are now, in the reward asset. The four
+ * parts add up to what the epoch published.
+ */
+export interface EpochState {
+  epoch: number
   /** Published, not yet claimed into grants. */
   unclaimed: bigint
-  /** In grants, not yet taken by participants. */
+  /** In grants, not yet withdrawn by participants. */
   vesting: bigint
-  /** Taken out of grants by participants. */
-  paidOut: bigint
+  /** Withdrawn from grants by participants. */
+  withdrawn: bigint
   /** Returned to the sponsor from grants after recovery time. */
   recovered: bigint
 }
 
+/** A transaction that spent the campaign's shard token: a publish or a claim batch. */
+export interface ShardTx {
+  kind: "publish" | "claim"
+  epoch: number
+  txHash: string
+}
+
 export interface CampaignReport {
   campaign: Campaign
-  snapshots: ReportSnapshot[]
+  /** One entry per published epoch, oldest first. */
+  byEpoch: EpochState[]
+  /** Every publish and claim transaction, oldest first. */
+  shardTxs: ShardTx[]
   /** Unit of the qualifying activity, such as the demo token deposited. */
   activityUnit: string
 }
@@ -245,8 +256,8 @@ export interface AccrueClient {
 
   listAllocations(participant: string): Promise<Allocation[]>
   listGrants(participant: string): Promise<Grant[]>
-  /** Takes the vested, unclaimed part of a grant. */
-  claimGrant(grantRef: string): Promise<ClaimGrantResult>
+  /** Withdraws the vested part of a grant the participant has not taken yet. */
+  withdraw(grantRef: string): Promise<WithdrawResult>
 
   /** Grants from this campaign that still hold funds. Recoverable once their recoveryTime passes. */
   listRecoverableGrants(campaignId: string): Promise<RecoverableGrant[]>

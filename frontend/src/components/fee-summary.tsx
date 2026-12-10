@@ -105,7 +105,7 @@ export function FeeSummary({ asset, quote, stale, error, amountLabel = "Reward p
       </div>
       <div className="flex items-baseline justify-between gap-4 border-t pt-3">
         <span className="text-sm text-muted-foreground">Total</span>
-        <span className={cn("text-2xl font-semibold tabular-nums", empty && "text-muted-foreground")} data-testid="fee-total">
+        <span className={cn("min-w-0 text-right text-2xl font-semibold tabular-nums [overflow-wrap:anywhere]", empty && "text-muted-foreground")} data-testid="fee-total">
           {quote ? formatToken(quote.total, asset) : `0 ${asset.ticker}`}
         </span>
       </div>

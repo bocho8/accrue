@@ -74,6 +74,7 @@ export function TxLink({ txHash, className }: { txHash: string; className?: stri
       <span className="sr-only">Transaction submitted.</span>
       <a
         href={txUrl(txHash)}
+        data-focus-rescue
         target="_blank"
         rel="noreferrer"
         aria-label="View transaction on Cardanoscan"

@@ -15,7 +15,7 @@ export function PageHeader({
   return (
     <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
       <div className="grid min-w-0 gap-1.5">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none [overflow-wrap:anywhere]">{title}</h1>
         {meta}
         {description && <p className="max-w-prose text-muted-foreground">{description}</p>}
       </div>
@@ -31,7 +31,7 @@ export function Section({
   className,
   id,
 }: {
-  title: string
+  title: ReactNode
   description?: ReactNode
   children: ReactNode
   className?: string
@@ -39,9 +39,9 @@ export function Section({
 }) {
   const headingId = id ? `${id}-heading` : undefined
   return (
-    <section aria-labelledby={headingId} className={cn("grid content-start gap-3", className)}>
+    <section aria-labelledby={headingId} className={cn("grid grid-cols-[minmax(0,1fr)] content-start gap-3", className)}>
       <div className="grid gap-1">
-        <h2 id={headingId} className="text-base font-semibold">
+        <h2 id={headingId} tabIndex={-1} className="text-base font-semibold outline-none">
           {title}
         </h2>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}

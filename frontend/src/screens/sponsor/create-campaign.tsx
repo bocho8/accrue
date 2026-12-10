@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useAsync } from "@/hooks/use-async"
+import { useTitle } from "@/hooks/use-title"
 import { useTx } from "@/hooks/use-tx"
 import { parseAmount } from "@/lib/amount"
 import { DAY, assetName, formatDateTime, formatToken } from "@/lib/format"
@@ -28,6 +29,7 @@ import { href } from "@/router"
 import { useWallet } from "@/wallet/wallet"
 
 export function CreateCampaign() {
+  useTitle("New campaign")
   const client = useAccrue()
   const { wallet } = useWallet()
   // Funding assets come from the sponsor's wallet. The mock returns demo
@@ -192,11 +194,11 @@ export function CreateCampaignForm({ assets, canSign }: { assets: FundingAsset[]
         <h2 className="text-base font-semibold">You pay</h2>
         {selected && <FeeSummary asset={selected.asset} quote={quote} stale={stale} error={quoteError} />}
         {canSign ? (
-          <TxAction state={tx.state} type="submit" size="lg" className="[&>button]:flex-1" disabled={locked}>
+          <TxAction state={tx.state} type="submit" className="[&>button]:flex-1" disabled={locked}>
             Sign and create
           </TxAction>
         ) : (
-          <ConnectWallet size="lg" />
+          <ConnectWallet />
         )}
         {tx.state.status === "submitted" && (
           <a className={buttonVariants({ variant: "outline", size: "lg" })} href={href.campaign(tx.state.result.campaignId)}>

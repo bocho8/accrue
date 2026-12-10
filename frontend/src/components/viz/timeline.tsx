@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react"
+import { useRef, type ReactNode } from "react"
+import { useWidth } from "@/hooks/use-width"
 import { cn } from "@/lib/utils"
 import { tone, type Tone } from "./bar"
 
@@ -68,6 +69,35 @@ export function placeLabels(items: { key: string; pos: number }[], labelWidth: n
 }
 
 /**
+ * Which captions to keep so none overlap. The first and last stay unless
+ * they touch each other, the last turns to end at the bar's end, and an inner caption that would
+ * touch a neighbour is dropped. `labelWidth` is a caption's width as a share
+ * of the bar. Dropped dates stay in the timeline's accessible label.
+ */
+export function thinCaptions(items: { key: string; pos: number }[], labelWidth: number): Map<string, Placement> {
+  const sorted = [...items].sort((a, b) => a.pos - b.pos)
+  const out = new Map<string, Placement>()
+  if (sorted.length === 0) return out
+  const gap = labelWidth * 0.1
+  const lastIndex = sorted.length - 1
+  const last = sorted[lastIndex]
+  const lastAlign: Align = last.pos > 0.82 ? "end" : edgeAlign(last.pos)
+  const [lastLeft] = extent(last.pos, lastAlign, labelWidth)
+  let prevRight = -Infinity
+  sorted.forEach((it, i) => {
+    const align: Align = i === lastIndex ? lastAlign : edgeAlign(it.pos)
+    const [left, right] = extent(it.pos, align, labelWidth)
+    const inner = i > 0 && i < lastIndex
+    if (inner && (left < prevRight + gap || right + gap > lastLeft)) return
+    // The last date wins over a first date it would touch.
+    if (i === lastIndex && i > 0 && left < prevRight + gap) out.clear()
+    out.set(it.key, { far: false, align })
+    prevRight = right
+  })
+  return out
+}
+
+/**
  * A time axis drawn as a bar. Zones colour spans of time; markers pin moments
  * such as now or a deadline. The whole thing is one image to assistive tech,
  * described by `label`.
@@ -93,7 +123,7 @@ export function Timeline({
   const width = useWidth(ref)
   // Labels collide by pixels, not by fraction: a flag is about a word wide, a caption a date.
   const flags = placeLabels(markers.filter((m) => m.flag).map((m) => ({ key: m.key, pos: pos(m.at) })), 56 / width)
-  const captions = placeLabels(markers.filter((m) => m.caption).map((m) => ({ key: m.key, pos: pos(m.at) })), 74 / width)
+  const captions = thinCaptions(markers.filter((m) => m.caption).map((m) => ({ key: m.key, pos: pos(m.at) })), 74 / width)
   const flagRows = flags.size === 0 ? 0 : [...flags.values()].some((p) => p.far) ? 2 : 1
   const captionRows = captions.size === 0 ? 0 : [...captions.values()].some((p) => p.far) ? 2 : 1
   const barTop = flagRows ? flagRows * ROW + TICK : 0
@@ -148,20 +178,4 @@ export function Timeline({
       })}
     </div>
   )
-}
-
-/** The element's width, kept current on resize. 600 until the first measure. */
-function useWidth(ref: RefObject<HTMLDivElement | null>): number {
-  const [width, setWidth] = useState(600)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const measure = () => setWidth(el.getBoundingClientRect().width || 600)
-    measure()
-    if (typeof ResizeObserver === "undefined") return
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [ref])
-  return width
 }

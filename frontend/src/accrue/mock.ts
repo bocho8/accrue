@@ -6,6 +6,7 @@
 import { blake2b } from "@noble/hashes/blake2.js"
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js"
 import { protocolFee } from "@/lib/fee"
+import { lifecycleByEpoch } from "@/lib/lifecycle"
 import { vestedAmount } from "@/lib/vesting"
 import {
   ADA,
@@ -14,7 +15,6 @@ import {
   type Allocation,
   type Campaign,
   type CampaignReport,
-  type ClaimGrantResult,
   type ClaimResult,
   type CloseResult,
   type CreateCampaignInput,
@@ -25,11 +25,12 @@ import {
   type Grant,
   type RecoverableGrant,
   type RecoverGrantResult,
-  type ReportSnapshot,
   type RewardAsset,
   type Shard,
+  type ShardTx,
   type TopUpResult,
   type TxResult,
+  type WithdrawResult,
 } from "./client"
 
 const DAY = 86_400_000
@@ -65,10 +66,10 @@ const ACTIVITY_UNIT = "tLP deposited"
 
 interface CampaignRecord extends Omit<Campaign, "status"> {
   closed: boolean
-  /** Taken out of grants by participants, for the report. */
-  paidOut: bigint
-  /** End-of-epoch totals before the demo session started. */
-  history: ReportSnapshot[]
+  /** Withdrawn from grants by participants, for the report. */
+  withdrawn: bigint
+  /** Publish and claim transactions that spent the shard token, oldest first. */
+  claimTxs: ShardTx[]
 }
 
 interface State {
@@ -122,6 +123,20 @@ export function applyClaimToShards(epochs: Epoch[], amount: bigint, epoch?: numb
       left -= take
     }
   }
+}
+
+/** Demo claim transactions: one per batch of claimed allocations, per epoch. */
+function seedClaimTxs(campaignId: string, epochs: Epoch[]): ShardTx[] {
+  const out: ShardTx[] = []
+  for (const e of epochs) {
+    if (e.status !== "published") continue
+    out.push({ kind: "publish", epoch: e.epoch, txHash: e.txHash! })
+    const claimed = e.shards.reduce((s, x) => s + x.claimed, 0n)
+    if (claimed === 0n || e.allocated === 0n) continue
+    const count = Math.round((Number((claimed * 1_000n) / e.allocated) / 1_000) * e.participants)
+    for (let i = 0; i < Math.ceil(count / CLAIM_BATCH_SIZE); i++) out.push({ kind: "claim", epoch: e.epoch, txHash: hash(`claim:${campaignId}:${e.epoch}:${i}`) })
+  }
+  return out
 }
 
 function shardCount(participants: number): number {
@@ -218,7 +233,7 @@ function seed(now: number): State {
     unclaimed: units(41_250, DEMO),
     unclaimedCount: 57,
     recovered: 0n,
-    paidOut: units(1_200, DEMO),
+    withdrawn: units(1_200, DEMO),
     vestCliffMs: 7 * DAY,
     vestDurationMs: 90 * DAY,
     recoveryAfterMs: 30 * DAY,
@@ -227,10 +242,7 @@ function seed(now: number): State {
     epochs: c1Epochs,
     createdAt: c1Start,
     closed: false,
-    history: [
-      { epoch: 1, at: c1Epochs[0].endsAt + DAY, unclaimed: units(38_400, DEMO), vesting: 0n, paidOut: 0n, recovered: 0n },
-      { epoch: 2, at: c1Epochs[1].endsAt + DAY, unclaimed: units(41_250, DEMO), vesting: units(38_400, DEMO), paidOut: 0n, recovered: 0n },
-    ],
+    claimTxs: seedClaimTxs(c1Id, c1Epochs),
   }
 
   const c2Total = units(20_000, RWD)
@@ -245,7 +257,7 @@ function seed(now: number): State {
     unclaimed: units(1_520.5, RWD),
     unclaimedCount: 6,
     recovered: 0n,
-    paidOut: units(7_800, RWD),
+    withdrawn: units(7_800, RWD),
     vestCliffMs: 0,
     vestDurationMs: 60 * DAY,
     recoveryAfterMs: 30 * DAY,
@@ -254,19 +266,7 @@ function seed(now: number): State {
     epochs: c2Epochs,
     createdAt: c2Start,
     closed: false,
-    history: [
-      [3_200, 0, 0],
-      [4_750, 2_400, 200],
-      [4_920, 5_300, 1_000],
-      [3_960, 7_100, 2_900],
-    ].map(([unc, vest, paid], i) => ({
-      epoch: i + 1,
-      at: c2Epochs[i].endsAt + DAY,
-      unclaimed: units(unc, RWD),
-      vesting: units(vest, RWD),
-      paidOut: units(paid, RWD),
-      recovered: 0n,
-    })),
+    claimTxs: seedClaimTxs(c2Id, c2Epochs),
   }
 
   const c3Funded = units(5_000, ADA)
@@ -281,7 +281,7 @@ function seed(now: number): State {
     unclaimed: 0n,
     unclaimedCount: 0,
     recovered: 0n,
-    paidOut: 0n,
+    withdrawn: 0n,
     vestCliffMs: 0,
     vestDurationMs: 30 * DAY,
     recoveryAfterMs: 30 * DAY,
@@ -290,7 +290,7 @@ function seed(now: number): State {
     epochs: [epochRow(c3Id, 1, c3Start, 7 * DAY, "open", 0, 0n, 0)],
     createdAt: c3Start,
     closed: false,
-    history: [],
+    claimTxs: [],
   }
 
   for (const c of [c1, c2]) {
@@ -321,7 +321,7 @@ function seed(now: number): State {
     },
   ]
 
-  const grant = (campaign: CampaignRecord, participant: string, total: number, claimed: number, vestStart: number): Grant => {
+  const grant = (campaign: CampaignRecord, participant: string, total: number, withdrawn: number, vestStart: number): Grant => {
     const start = vestStart + campaign.vestCliffMs
     return {
       ref: `${randomHex(32)}#${Math.floor(Math.random() * 4)}`,
@@ -330,7 +330,7 @@ function seed(now: number): State {
       participant,
       total: units(total, campaign.rewardAsset),
       vested: 0n,
-      claimed: units(claimed, campaign.rewardAsset),
+      withdrawn: units(withdrawn, campaign.rewardAsset),
       vestStart,
       start,
       end: start + campaign.vestDurationMs,
@@ -350,10 +350,86 @@ function seed(now: number): State {
   return { campaigns: [c1, c2, c3], allocations, pendingAllocations, grants, files }
 }
 
+/** Where the edge-case allocation file lives: a URL the mock can't serve, so Verify shows a fetch error. */
+const UNREACHABLE_FILE = "https://files.accrue.example/allocations/campaign-c4d8e2f6a0b4c8d2e6f0a4b8c2d6e0f4a8b2c6d0e4f8a2b6c0d4e8f2a6b0c4/epoch-2.json"
+
+/**
+ * Campaigns that stress the layout, added with ?mock=edge in dev: 50 epochs,
+ * an epoch split over 240 shards, and a long ticker whose second allocation
+ * file can't be fetched.
+ */
+function seedEdge(now: number, files: Map<string, Uint8Array>): CampaignRecord[] {
+  const base = (id: string, asset: RewardAsset, epochs: Epoch[], funded: number, extra: Partial<CampaignRecord> = {}): CampaignRecord => {
+    const claimed = epochs.flatMap((e) => e.shards).reduce((s, x) => s + x.claimed, 0n)
+    const published = epochs.filter((e) => e.status === "published").reduce((s, e) => s + e.allocated, 0n)
+    const f = units(funded, asset)
+    return {
+      id,
+      sponsor: DEMO_SPONSOR,
+      rewardAsset: asset,
+      funded: f,
+      feesPaid: protocolFee(f, FEE_BPS),
+      pool: f - claimed,
+      claimed,
+      unclaimed: published - claimed,
+      unclaimedCount: Math.max(0, epochs.filter((e) => e.status === "published").reduce((s, e) => s + e.participants, 0) - epochs.length * 10),
+      recovered: 0n,
+      withdrawn: claimed / 3n,
+      vestCliffMs: 7 * DAY,
+      vestDurationMs: 90 * DAY,
+      recoveryAfterMs: 30 * DAY,
+      claimDeadline: now + 60 * DAY,
+      minClaimWindowMs: 14 * DAY,
+      epochs,
+      createdAt: epochs[0].startsAt,
+      closed: false,
+      claimTxs: seedClaimTxs(id, epochs),
+      ...extra,
+    }
+  }
+
+  const fiftyId = "a0f4b8c2d6e0a4f8b2c6d0e4a8f2b6c0d4e8a2f6b0c4d8e2a6f0b4c8d2e050"
+  const start50 = now - 50 * 7 * DAY - 3 * DAY
+  const fifty = Array.from({ length: 50 }, (_, i) =>
+    epochRow(fiftyId, i + 1, start50 + i * 7 * DAY, 7 * DAY, i < 48 ? "published" : i === 48 ? "ready" : "open", 30 + ((i * 37) % 90), units(i === 49 ? 0 : 20_000 + ((i * 4_100) % 26_000), DEMO), i === 49 ? 0 : 900_000 + ((i * 230_000) % 3_100_000))
+  )
+  for (const e of fifty.slice(0, 40)) applyClaimToShards(fifty, e.allocated - (e.epoch > 30 ? e.allocated / 3n : 0n), e.epoch)
+
+  const shardsId = "b1c5d9e3a7f1b5c9d3e7a1f5b9c3d7e1a5f9b3c7d1e5a9f3b7c1d5e9a3f7b240"
+  const startS = now - 20 * DAY
+  const shardEpochs = [
+    epochRow(shardsId, 1, startS, 7 * DAY, "published", 3_840, units(960_000, DEMO), 48_000_000),
+    epochRow(shardsId, 2, startS + 7 * DAY, 7 * DAY, "published", 12, units(4_000, DEMO), 210_000),
+    epochRow(shardsId, 3, startS + 14 * DAY, 7 * DAY, "open", 0, 0n, 0),
+  ]
+  applyClaimToShards(shardEpochs, units(612_000, DEMO), 1)
+
+  const LP: RewardAsset = { kind: "token", policyId: "c4d8e2f6a0b4c8d2e6f0a4b8c2d6e0f4a8b2c6d0e4f8a2b6c0d4e8f2", assetName: "4d75", ticker: "MuesliSwap_LP_ADA_iUSD_v2", decimals: 6 }
+  const tickerId = "c4d8e2f6a0b4c8d2e6f0a4b8c2d6e0f4a8b2c6d0e4f8a2b6c0d4e8f2a6b0c4"
+  const startT = now - 16 * DAY
+  const tickerEpochs = [
+    epochRow(tickerId, 1, startT, 7 * DAY, "published", 22, units(12_500, LP), 640_000),
+    epochRow(tickerId, 2, startT + 7 * DAY, 7 * DAY, "published", 31, units(18_250.5, LP), 920_000),
+    epochRow(tickerId, 3, startT + 14 * DAY, 7 * DAY, "open", 0, 0n, 0),
+  ]
+  applyClaimToShards(tickerEpochs, units(12_500, LP), 1)
+
+  const records = [
+    base(fiftyId, DEMO, fifty, 2_000_000),
+    base(shardsId, DEMO, shardEpochs, 1_500_000),
+    base(tickerId, LP, tickerEpochs, 100_000),
+  ]
+  for (const c of records) for (const e of c.epochs) if (e.status !== "open") writeAllocationFile(files, c.id, e, c.rewardAsset)
+  tickerEpochs[1].allocationsUrl = UNREACHABLE_FILE
+  return records
+}
+
 export interface MockOptions {
   /** Multiplies every delay. Tests pass 0. */
   latency?: number
   now?: () => number
+  /** "edge" adds campaigns that stress the layout. The default demo data stays clean. */
+  scenario?: "edge"
 }
 
 export class MockAccrueClient implements AccrueClient {
@@ -366,6 +442,7 @@ export class MockAccrueClient implements AccrueClient {
     this.latency = options.latency ?? 1
     this.now = options.now ?? Date.now
     this.state = seed(this.now())
+    if (options.scenario === "edge") this.state.campaigns.push(...seedEdge(this.now(), this.state.files))
   }
 
   private async read<T>(value: () => T, ms = 450): Promise<T> {
@@ -382,7 +459,7 @@ export class MockAccrueClient implements AccrueClient {
   }
 
   private view(record: CampaignRecord): Campaign {
-    const { closed, paidOut: _paidOut, history: _history, ...rest } = record
+    const { closed, withdrawn: _withdrawn, claimTxs: _claimTxs, ...rest } = record
     const status = closed ? "closed" : this.now() >= record.claimDeadline ? "closable" : "active"
     return { ...rest, status }
   }
@@ -443,7 +520,7 @@ export class MockAccrueClient implements AccrueClient {
         unclaimed: 0n,
         unclaimedCount: 0,
         recovered: 0n,
-        paidOut: 0n,
+        withdrawn: 0n,
         vestCliffMs: input.vestCliffMs,
         vestDurationMs: input.vestDurationMs,
         recoveryAfterMs: input.recoveryAfterMs,
@@ -452,7 +529,7 @@ export class MockAccrueClient implements AccrueClient {
         epochs: [epochRow(id, 1, now, 7 * DAY, "open", 0, 0n, 0)],
         createdAt: now,
         closed: false,
-        history: [],
+        claimTxs: [],
       })
       return { campaignId: id, feeAmount: fee }
     })
@@ -477,14 +554,19 @@ export class MockAccrueClient implements AccrueClient {
       return {}
     }).then((r) => {
       const e = this.record(campaignId).epochs.find((x) => x.epoch === epoch)
-      if (e) e.txHash = r.txHash
+      if (e) {
+        e.txHash = r.txHash
+        this.record(campaignId).claimTxs.push({ kind: "publish", epoch, txHash: r.txHash })
+      }
       return r
     })
   }
 
   claim(campaignId: string, participant?: string): Promise<ClaimResult> {
+    let firstEpoch = 0
     return this.submit(() => {
       const c = this.record(campaignId)
+      firstEpoch = c.epochs.find((e) => e.shards.some((s) => s.claimed < s.allocated))?.epoch ?? 0
       if (this.now() >= c.claimDeadline) throw new Error("The claim deadline has passed.")
       const mine = this.state.allocations.filter(
         (a) => a.campaignId === campaignId && (participant === undefined || a.participant === participant)
@@ -521,7 +603,7 @@ export class MockAccrueClient implements AccrueClient {
           participant: a.participant,
           total: a.amount,
           vested: 0n,
-          claimed: 0n,
+          withdrawn: 0n,
           vestStart: a.vestStart,
           start,
           end: start + c.vestDurationMs,
@@ -534,6 +616,9 @@ export class MockAccrueClient implements AccrueClient {
       c.claimed += amount
       c.pool -= amount
       return { claimedCount: count, claimedAmount: amount }
+    }).then((r) => {
+      this.record(campaignId).claimTxs.push({ kind: "claim", epoch: firstEpoch, txHash: r.txHash })
+      return r
     })
   }
 
@@ -581,14 +666,14 @@ export class MockAccrueClient implements AccrueClient {
     })
   }
 
-  claimGrant(grantRef: string): Promise<ClaimGrantResult> {
+  withdraw(grantRef: string): Promise<WithdrawResult> {
     return this.submit(() => {
       const g = this.state.grants.find((x) => x.ref === grantRef)
       if (!g) throw new Error("No grant with this reference.")
-      const available = vestedAmount(g, this.now()) - g.claimed
+      const available = vestedAmount(g, this.now()) - g.withdrawn
       if (available <= 0n) throw new Error("Nothing in this grant has vested yet.")
-      g.claimed += available
-      this.record(g.campaignId).paidOut += available
+      g.withdrawn += available
+      this.record(g.campaignId).withdrawn += available
       return { amount: available }
     })
   }
@@ -597,8 +682,8 @@ export class MockAccrueClient implements AccrueClient {
     return this.read(() => {
       const now = this.now()
       return this.state.grants
-        .filter((g) => g.campaignId === campaignId && g.total > g.claimed)
-        .map((g) => ({ ...g, vested: vestedAmount(g, now), remaining: g.total - g.claimed }))
+        .filter((g) => g.campaignId === campaignId && g.total > g.withdrawn)
+        .map((g) => ({ ...g, vested: vestedAmount(g, now), remaining: g.total - g.withdrawn }))
         .sort((a, b) => a.recoveryTime - b.recoveryTime)
     })
   }
@@ -608,7 +693,7 @@ export class MockAccrueClient implements AccrueClient {
       const g = this.state.grants.find((x) => x.ref === grantRef)
       if (!g) throw new Error("No grant with this reference.")
       if (this.now() < g.recoveryTime) throw new Error("This grant's recovery time has not passed yet.")
-      const amount = g.total - g.claimed
+      const amount = g.total - g.withdrawn
       if (amount <= 0n) throw new Error("This grant holds nothing to recover.")
       this.state.grants = this.state.grants.filter((x) => x !== g)
       this.record(g.campaignId).recovered += amount
@@ -620,20 +705,19 @@ export class MockAccrueClient implements AccrueClient {
     return this.read(() => {
       const c = this.state.campaigns.find((x) => x.id === campaignId)
       if (!c) return null
-      const current: ReportSnapshot = {
-        at: this.now(),
-        unclaimed: c.unclaimed,
-        vesting: c.claimed - c.paidOut - c.recovered,
-        paidOut: c.paidOut,
-        recovered: c.recovered,
+      return {
+        campaign: this.view(c),
+        byEpoch: lifecycleByEpoch(c.epochs, c.withdrawn, c.recovered, c.closed),
+        shardTxs: c.claimTxs,
+        activityUnit: ACTIVITY_UNIT,
       }
-      return { campaign: this.view(c), snapshots: [...c.history, current], activityUnit: ACTIVITY_UNIT }
     })
   }
 
   fetchAllocationFile(url: string): Promise<Uint8Array> {
     return this.read(() => {
       const bytes = this.state.files.get(url)
+      if (!bytes && url.startsWith("https://")) throw new Error(`GET ${url} failed: 503 Service Unavailable`)
       if (!bytes) throw new Error("The allocation file is not available.")
       return bytes
     }, 300)

@@ -1,10 +1,12 @@
 import { ArrowRight, Wallet } from "lucide-react"
+import { HowItWorks } from "./how-it-works"
 import type { Campaign } from "@/accrue/client"
 import { useAccrue } from "@/accrue/context"
 import { ErrorState } from "@/components/states"
 import { Skeleton } from "@/components/ui/skeleton"
 import { StackedBar } from "@/components/viz/bar"
 import { useAsync } from "@/hooks/use-async"
+import { useTitle } from "@/hooks/use-title"
 import { formatCount } from "@/lib/format"
 import { vestingAt } from "@/lib/vesting"
 import { href } from "@/router"
@@ -15,6 +17,7 @@ const tile =
   "group grid content-start gap-5 rounded-xl border p-5 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
 
 export function Landing() {
+  useTitle(null)
   const client = useAccrue()
   const campaigns = useAsync(() => client.listCampaigns(), [client])
   return (
@@ -28,6 +31,7 @@ export function Landing() {
         <SponsorTile campaigns={campaigns.data} />
         <ParticipantTile />
       </div>
+      <HowItWorks />
     </div>
   )
 }
@@ -73,10 +77,27 @@ function ParticipantTile() {
     <a href={href.participant} className={tile}>
       <TileHead title="Participant" />
       {!wallet ? (
-        <span className="flex items-center gap-3 text-muted-foreground">
-          <Wallet aria-hidden className="size-10 stroke-[1.25]" />
-          <span className="text-sm">Connect wallet</span>
-        </span>
+        <>
+          <span className="flex items-center gap-3 text-muted-foreground">
+            <Wallet aria-hidden className="size-10 stroke-[1.25]" />
+            <span className="text-sm">Connect wallet</span>
+          </span>
+          {/* Ghost grants: the shape the card takes once a wallet with grants connects. */}
+          <span aria-hidden className="grid gap-2.5 opacity-50">
+            {[0.12, 0.3].map((cliff) => (
+              <StackedBar
+                key={cliff}
+                decorative
+                className="h-2"
+                label=""
+                segments={[
+                  { key: "cliff", value: cliff, tone: "hatch" },
+                  { key: "rest", value: 1 - cliff, tone: "rest" },
+                ]}
+              />
+            ))}
+          </span>
+        </>
       ) : (
         <>
           <span className="flex items-baseline gap-2">

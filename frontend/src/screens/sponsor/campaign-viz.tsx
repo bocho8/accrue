@@ -55,8 +55,8 @@ export function PoolBar({ campaign: c, compact = false, decorative = false }: { 
             { key: "remaining", tone: "rest", label: "Unallocated", value: amount(remaining) },
           ]}
         />
-        <p className="text-xs text-muted-foreground tabular-nums">
-          Funded <span className="font-medium text-foreground">{amount(c.funded)}</span>
+        <p className="text-xs leading-tight text-muted-foreground tabular-nums">
+          Funded <span className="text-lg font-semibold text-foreground">{amount(c.funded)}</span>
         </p>
       </div>
     </div>
@@ -103,9 +103,30 @@ export function DeadlineTimeline({ campaign: c, now }: { campaign: Campaign; now
   )
 }
 
+/** Above this many shards the pills get too thin to read, so one bar shows the share claimed. */
+const MAX_SHARD_PILLS = 12
+
 /** An epoch's shards as small bars, each filled as far as its allocations are claimed. */
 function ShardBars({ shards }: { shards: Shard[] }) {
   const full = shards.filter((s) => s.allocated > 0n && s.claimed >= s.allocated).length
+  if (shards.length > MAX_SHARD_PILLS) {
+    const allocated = shards.reduce((s, x) => s + x.allocated, 0n)
+    const claimed = shards.reduce((s, x) => s + x.claimed, 0n)
+    const f = share(claimed, allocated)
+    return (
+      <span className="grid w-14 gap-0.5" title={`${shards.length} shards, ${Math.round(f * 100)}% claimed`}>
+        <span className="sr-only">
+          {plural(shards.length, "shard", "shards")}, {Math.round(f * 100)}% claimed
+        </span>
+        <span aria-hidden className="relative h-1.5 overflow-hidden rounded-full bg-primary/60 ring-1 ring-foreground/20">
+          <span className="absolute inset-y-0 left-0 bg-primary" style={{ width: `${f * 100}%` }} />
+        </span>
+        <span aria-hidden className="text-[10px] leading-none text-muted-foreground tabular-nums">
+          {formatCount(shards.length)}
+        </span>
+      </span>
+    )
+  }
   return (
     <span className="flex w-14 gap-0.5" title={`${shards.length} shards, ${full} fully claimed`}>
       <span className="sr-only">

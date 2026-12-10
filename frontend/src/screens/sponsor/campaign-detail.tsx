@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useAsync } from "@/hooks/use-async"
+import { useTitle } from "@/hooks/use-title"
 import { useNow } from "@/hooks/use-now"
 import { useTx } from "@/hooks/use-tx"
 import { formatAmount, parseAmount } from "@/lib/amount"
@@ -32,6 +33,7 @@ import { DeadlineTimeline, EpochSteps, PoolBar, publishCutoff } from "./campaign
 export function CampaignDetail({ id }: { id: string }) {
   const client = useAccrue()
   const campaign = useAsync(() => client.getCampaign(id), [client, id])
+  useTitle(campaign.data ? campaignTitle(campaign.data) : campaign.status === "ready" ? "Campaign not found" : "Campaign")
 
   return (
     <>
@@ -47,7 +49,6 @@ export function CampaignDetail({ id }: { id: string }) {
           <PageHeader title="Campaign not found" meta={<CampaignId id={id} />} />
           <GhostEmpty
             label="No campaign with this ID."
-            rows={2}
             action={<a className={buttonVariants({ variant: "outline" })} href={href.sponsor}>All campaigns</a>}
           />
         </>
@@ -63,8 +64,8 @@ function CampaignView({ campaign: c, reload }: { campaign: Campaign; reload: () 
   return (
     <div className="grid gap-10">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="grid gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{campaignTitle(c)}</h1>
+        <div className="grid min-w-0 gap-2">
+          <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none [overflow-wrap:anywhere]">{campaignTitle(c)}</h1>
           <div className="flex flex-wrap items-center gap-2">
             <CampaignStatusBadge status={c.status} />
             <CampaignId id={c.id} />
@@ -75,9 +76,9 @@ function CampaignView({ campaign: c, reload }: { campaign: Campaign; reload: () 
           </div>
           <ScheduleChips campaign={c} />
         </div>
-        <div className="sm:text-right">
-          <p className="text-xs text-muted-foreground">Reward pool</p>
-          <p className="text-3xl leading-tight font-semibold tabular-nums">
+        <div className="min-w-0 sm:text-right">
+          <p className="text-xs text-muted-foreground">Remaining</p>
+          <p className="text-3xl leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]">
             {formatAmount(c.pool, asset.decimals, { maxFractionDigits: 2 })} <span className="text-lg font-medium text-muted-foreground">{asset.ticker}</span>
           </p>
         </div>
@@ -115,7 +116,7 @@ function EpochsSection({ campaign: c, now, onSubmitted }: { campaign: Campaign; 
   return (
     <Section id="epochs" title="Epochs">
       {c.epochs.length === 0 ? (
-        <GhostEmpty label="No epochs yet." rows={1} />
+        <GhostEmpty label="No epochs yet." />
       ) : (
         <EpochSteps
           campaign={c}
@@ -234,7 +235,7 @@ function TopUpSection({ campaign: c, onSubmitted }: { campaign: Campaign; onSubm
             )}
           </FormField>
           <FeeSummary asset={c.rewardAsset} quote={quote} stale={stale} error={quoteError} amountLabel="Added" />
-          <TxAction state={tx.state} type="submit" size="lg" className="[&>button]:w-full" disabled={tx.pending}>
+          <TxAction state={tx.state} type="submit" variant={value !== null && value > 0n ? "default" : "outline"} className="[&>button]:w-full" disabled={tx.pending}>
             Top up
           </TxAction>
         </fieldset>

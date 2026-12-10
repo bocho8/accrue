@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/page"
 import { ErrorState, GhostEmpty, LoadingRows } from "@/components/states"
 import { buttonVariants } from "@/components/ui/button"
 import { useAsync } from "@/hooks/use-async"
+import { useTitle } from "@/hooks/use-title"
 import { formatAmount } from "@/lib/amount"
 import { formatDate } from "@/lib/format"
 import { href } from "@/router"
@@ -11,10 +12,11 @@ import { CampaignId, CampaignStatusBadge, campaignTitle } from "./campaign-parts
 import { PoolBar } from "./campaign-viz"
 
 export function CampaignList() {
+  useTitle("Campaigns")
   const client = useAccrue()
   const campaigns = useAsync(() => client.listCampaigns(), [client])
   const newButton = (
-    <a href={href.create} className={buttonVariants({ size: "lg" })}>
+    <a href={href.create} className={buttonVariants()}>
       <Plus aria-hidden />
       New campaign
     </a>
@@ -22,11 +24,11 @@ export function CampaignList() {
 
   return (
     <>
-      <PageHeader title="Campaigns" actions={campaigns.data?.length ? newButton : undefined} />
+      <PageHeader title="Campaigns" actions={campaigns.data?.length === 0 ? undefined : newButton} />
 
       {campaigns.status === "error" && <ErrorState error={campaigns.error} onRetry={campaigns.reload} />}
-      {campaigns.status === "loading" && !campaigns.data && <LoadingRows label="Loading campaigns" />}
-      {campaigns.data && campaigns.data.length === 0 && <GhostEmpty label="No campaigns yet." rows={3} action={newButton} />}
+      {campaigns.status === "loading" && !campaigns.data && <LoadingRows height="h-[77px]" label="Loading campaigns" />}
+      {campaigns.data && campaigns.data.length === 0 && <GhostEmpty label="No campaigns yet." action={newButton} />}
       {campaigns.data && campaigns.data.length > 0 && (
         <ul className="divide-y overflow-hidden rounded-lg border">
           {campaigns.data.map((c) => (

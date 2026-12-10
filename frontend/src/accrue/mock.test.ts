@@ -49,7 +49,7 @@ describe("MockAccrueClient", () => {
     const r = await client.recoverGrant(ready.ref)
     expect(r.amount).toBe(ready.remaining)
     const report = await client.getCampaignReport(C2)
-    expect(report!.snapshots.at(-1)!.recovered).toBe(ready.remaining)
+    expect(report!.byEpoch.reduce((sum, e) => sum + e.recovered, 0n)).toBe(ready.remaining)
     expect((await client.listRecoverableGrants(C2)).some((g) => g.ref === ready.ref)).toBe(false)
   })
 

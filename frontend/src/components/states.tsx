@@ -29,26 +29,12 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => v
   )
 }
 
-/**
- * A faint outline of the rows that will appear, with a short muted label over
- * it so it reads as empty, not as loading, plus an optional action.
- */
-export function GhostEmpty({ label, rows = 2, action }: { label: string; rows?: number; action?: ReactNode }) {
+/** One dashed box with a short muted label inside, so it reads as empty, not as loading, plus an optional action. */
+export function GhostEmpty({ label, action }: { label: string; action?: ReactNode }) {
   return (
-    <div className="relative grid gap-2">
-      {Array.from({ length: rows }, (_, i) => (
-        <div key={i} aria-hidden className="grid h-16 grid-cols-[1fr_auto] items-center gap-4 rounded-lg border border-dashed px-4 opacity-60">
-          <div className="grid gap-2">
-            <div className="h-2.5 w-1/3 rounded-full bg-foreground/8" />
-            <div className="h-2 w-full rounded-full bg-foreground/5" />
-          </div>
-          <div className="h-6 w-16 rounded-md bg-foreground/5" />
-        </div>
-      ))}
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-4 text-center">
-        <p className="rounded-md bg-background px-2 py-0.5 text-sm text-muted-foreground">{label}</p>
-        {action}
-      </div>
+    <div className="flex min-h-16 flex-wrap items-center justify-center gap-x-4 gap-y-3 rounded-lg border border-dashed px-4 py-3 text-center">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      {action}
     </div>
   )
 }

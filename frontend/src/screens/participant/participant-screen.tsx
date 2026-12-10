@@ -6,6 +6,7 @@ import { PageHeader, Section } from "@/components/page"
 import { ErrorState, GhostEmpty, LoadingRows } from "@/components/states"
 import { TxAction, TxLink } from "@/components/tx-action"
 import { useAsync } from "@/hooks/use-async"
+import { useTitle } from "@/hooks/use-title"
 import { useTx, useTxLog } from "@/hooks/use-tx"
 import { formatAmount } from "@/lib/amount"
 import { formatDate, shorten } from "@/lib/format"
@@ -13,6 +14,7 @@ import { useWallet } from "@/wallet/wallet"
 import { GrantRow } from "./grant-row"
 
 export function ParticipantScreen() {
+  useTitle("Participant")
   const { wallet, error } = useWallet()
   return (
     <>
@@ -21,7 +23,7 @@ export function ParticipantScreen() {
         <ParticipantView address={wallet.address} />
       ) : (
         <div className="grid gap-3">
-          <GhostEmpty label="Connect a wallet to see your allocations and grants." rows={3} action={<ConnectWallet size="lg" />} />
+          <GhostEmpty label="Connect a wallet to see your allocations and grants." action={<ConnectWallet />} />
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </div>
       )}
@@ -43,7 +45,7 @@ function ParticipantView({ address }: { address: string }) {
       <Section id="allocations" title="Allocations">
         {allocations.status === "error" && <ErrorState error={allocations.error} onRetry={allocations.reload} />}
         {allocations.status === "loading" && !allocations.data && <LoadingRows rows={1} label="Loading allocations" />}
-        {allocations.data && allocations.data.length === 0 && <GhostEmpty label="No unclaimed allocations" rows={1} />}
+        {allocations.data && allocations.data.length === 0 && <GhostEmpty label="No unclaimed allocations" />}
         {allocations.data && allocations.data.length > 0 && (
           <ul className="divide-y rounded-lg border">
             {groupByCampaign(allocations.data).map((group) => (
@@ -57,8 +59,8 @@ function ParticipantView({ address }: { address: string }) {
         <LastClaim participant={address} grants={grants.data ?? []} />
         {grants.status === "error" && <ErrorState error={grants.error} onRetry={grants.reload} />}
         {grants.status === "loading" && !grants.data && <LoadingRows rows={2} height="h-40" label="Loading grants" />}
-        {grants.data && grants.data.length === 0 && <GhostEmpty label="No grants yet" rows={2} />}
-        {grants.data && grants.data.length > 0 && <GrantList grants={grants.data} onClaimed={grants.reload} />}
+        {grants.data && grants.data.length === 0 && <GhostEmpty label="No grants yet" />}
+        {grants.data && grants.data.length > 0 && <GrantList grants={grants.data} onWithdrawn={grants.reload} />}
       </Section>
     </div>
   )
@@ -126,7 +128,7 @@ function AllocationGroup({ group, participant, onClaimed }: { group: CampaignGro
         </div>
       </div>
       <div className="grid justify-items-start gap-1 sm:justify-items-end">
-        <TxAction state={tx.state} size="lg" onClick={() => tx.run(group.campaignId, participant)} disabled={tx.pending}>
+        <TxAction state={tx.state} size="sm" onClick={() => tx.run(group.campaignId, participant)} disabled={tx.pending}>
           Claim
         </TxAction>
         <p className="text-xs text-muted-foreground tabular-nums">Until {formatDate(first.claimDeadline)}</p>
@@ -136,7 +138,7 @@ function AllocationGroup({ group, participant, onClaimed }: { group: CampaignGro
 }
 
 /** Newest grant first. A grant that appears after a claim is tinted for a moment. */
-function GrantList({ grants, onClaimed }: { grants: Grant[]; onClaimed: () => void }) {
+function GrantList({ grants, onWithdrawn }: { grants: Grant[]; onWithdrawn: () => void }) {
   const seen = useRef<Set<string> | null>(null)
   const [fresh, setFresh] = useState<Set<string>>(new Set())
   const sorted = useMemo(() => [...grants].sort((a, b) => b.vestStart - a.vestStart || a.ref.localeCompare(b.ref)), [grants])
@@ -158,7 +160,7 @@ function GrantList({ grants, onClaimed }: { grants: Grant[]; onClaimed: () => vo
   return (
     <ul className="divide-y overflow-hidden rounded-lg border">
       {sorted.map((g) => (
-        <GrantRow key={g.ref} grant={g} fresh={fresh.has(g.ref)} onClaimed={onClaimed} />
+        <GrantRow key={g.ref} grant={g} fresh={fresh.has(g.ref)} onWithdrawn={onWithdrawn} />
       ))}
     </ul>
   )

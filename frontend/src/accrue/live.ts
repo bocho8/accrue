@@ -38,7 +38,7 @@ export class LiveAccrueClient implements AccrueClient {
   closeCampaign() { return this.fail("closeCampaign") }
   listAllocations() { return this.fail("listAllocations") }
   listGrants() { return this.fail("listGrants") }
-  claimGrant() { return this.fail("claimGrant") }
+  withdraw() { return this.fail("withdraw") }
   listRecoverableGrants() { return this.fail("listRecoverableGrants") }
   recoverGrant() { return this.fail("recoverGrant") }
   getCampaignReport() { return this.fail("getCampaignReport") }

@@ -1,6 +1,9 @@
+import { useRef } from "react"
 import { AccrueProvider, useAccrue } from "@/accrue/context"
 import { ConnectWallet } from "@/components/connect-wallet"
 import { TxStatus } from "@/components/tx-status"
+import { useFocusRescue } from "@/hooks/use-focus-rescue"
+import { useTitle } from "@/hooks/use-title"
 import { TxProvider } from "@/hooks/use-tx"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
@@ -28,6 +31,8 @@ export function App() {
 function Shell() {
   const route = useRoute()
   const client = useAccrue()
+  const main = useRef<HTMLElement>(null)
+  useFocusRescue(main)
   const section = route.name === "participant" ? "participant" : route.name === "home" || route.name === "not-found" || route.name === "report" ? null : "sponsor"
 
   return (
@@ -56,7 +61,7 @@ function Shell() {
           <ConnectWallet />
         </div>
       </header>
-      <main className="flex-1 pt-4 pb-16 sm:pt-8">
+      <main ref={main} className="flex-1 pt-4 pb-16 sm:pt-8">
         <Screen route={route} />
       </main>
     </div>
@@ -94,14 +99,19 @@ function Screen({ route }: { route: Route }) {
     case "report":
       return <CampaignReportScreen key={route.id} id={route.id} />
     case "not-found":
-      return (
+      return <NotFound />
+  }
+}
+
+function NotFound() {
+  useTitle("Page not found")
+  return (
         <div className="grid gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">Page not found</h1>
+          <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">Page not found</h1>
           <p className="text-muted-foreground">
             Go to the <a className="underline underline-offset-4" href={href.sponsor}>Sponsor</a> or{" "}
             <a className="underline underline-offset-4" href={href.participant}>Participant</a> screen.
           </p>
         </div>
-      )
-  }
+  )
 }
