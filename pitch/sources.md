@@ -8,7 +8,7 @@ Primary means the party that owns the fact published it: the protocol's own docs
 
 | # | Claim | Value | Source | Type |
 |---|---|---|---|---|
-| A1 | Incentives & points category score in the AlphaGrowth DeFi audit | 28.8 | https://alwaystrue.io/hackathon/kickoff | Primary for the hackathon brief (the organizer states it). Unverified against AlphaGrowth: we could not find the audit report online. |
+| A1 | Incentives & points category (E1) score 28.8, against Ethereum 90 and Sui 37.5; the report says it "Directly gates PRIME". Gap 2.3 "Advanced incentive campaign engine": zero of four capabilities | 28.8, 90, 37.5 | https://gateway.pinata.cloud/ipfs/bafybeibw2hkvqy7bjb3j2rvirhexgf42prquwm4ci4qpcjk2zox7n3axpa | Primary (the report, shared by the organizers). Replaces the earlier brief-only citation. |
 | A2 | Cardano overall tier-weighted score, 25 categories | 51.3/100 | https://x.com/Cardanians_io/status/2102014665614049555 ; https://www.tronweekly.com/cardano-price-prime-audit-defi-gaps/ (21 Sep 2026) ; https://en.coin-turk.com/cardano-gains-7-5yuzde-audit-reveals-defi-weaknesses-as-ada-nears-0-25/ | Secondary |
 | A3 | Same framework scores Ethereum 96.3 and Sui 72.3 | 96.3, 72.3 | same as A2 | Secondary |
 | A4 | Audit names incentives among Cardano's largest capability gaps; builder platform group strongest at 69.1; smart-contract languages/SDKs 81.3 | qualitative, 69.1, 81.3 | https://songmarketcap.com/cardanonews/alphagrowth-audit-maps-cardano-defi-strengths-and-infrastructure-gaps (page body did not load for us; figures came from a search-engine summary of it) | Secondary, weak |

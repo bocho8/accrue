@@ -80,6 +80,27 @@
   ul.tight li { font-size: 19px; margin-bottom: 6px; }
   table.tools { font-size: 16px; }
   table.tools code { font-size: 0.85em; }
+
+  .bars { margin: 6px 0 18px; }
+  .bar { display: grid; grid-template-columns: 1.3in 1fr 0.7in; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 20px; }
+  .bar .track { background: var(--accent-soft); height: 26px; }
+  .bar .fill { background: var(--ink-soft); height: 100%; }
+  .bar.us .fill { background: var(--accent); }
+  .bar.us { font-weight: 700; color: var(--accent); }
+  .bar .v { font-variant-numeric: tabular-nums; text-align: right; font-weight: 700; }
+  .yes { color: var(--accent); font-weight: 700; }
+  .road { color: var(--ink-soft); }
+  .mono { font-family: var(--mono); font-size: 16px; }
+  .kv { display: grid; grid-template-columns: 1.7in 1fr; row-gap: 7px; font-size: 16px; }
+  .kv span:nth-child(odd) { color: var(--ink-soft); }
+  a { color: inherit; text-decoration: none; }
+  table.tx td { padding: 5px 10px 5px 0; font-size: 17px; }
+  .strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25in; margin-top: 22px; border-top: 1px solid var(--rule); padding-top: 14px; }
+  .strip .n { font-size: 40px; font-weight: 700; color: var(--accent); line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .strip .l { font-size: 15px; color: var(--ink-soft); line-height: 1.3; margin-top: 4px; }
+  .z125 > :not(.foot):not(h2) { zoom: 1.25; }
+  .z135 > :not(.foot):not(h2) { zoom: 1.35; }
+  .z115 > :not(.foot):not(h2) { zoom: 1.15; }
 </style>
 </head>
 <body>
@@ -90,87 +111,107 @@
     <h1>Accrue</h1>
     <p class="lede">Vested reward campaigns on Cardano.</p>
     <p style="max-width: 8.5in;">A protocol funds a reward pool once. Participants earn allocations each epoch. Every claim lands in a ContractsLibrary vesting contract that the participant owns.</p>
+    <p class="small" style="margin-top: 28px;">Live on preprod. 136 Aiken tests. No sponsor has signed yet.</p>
   </div>
-  <div class="foot"><span>Solo entry, Cardano DevX Hackathon 2026, challenge 1</span><span class="tbd">[TBD: founder name, repo URL]</span></div>
+  <div class="foot"><span>Solo entry, Cardano DevX Hackathon 2026, challenge 1. Agustin Roizen, github.com/bocho8/accrue</span><span>1</span></div>
 </section>
 
 <!-- 2 -->
-<section class="slide">
-  <h2>Cardano pays for liquidity that leaves</h2>
-  <div class="cols">
+<section class="slide z125">
+  <h2>Cardano has no incentive campaign engine</h2>
+  <div class="cols" style="grid-template-columns: 1fr 1.1fr;">
     <div>
-      <div class="figure">28.8</div>
-      <div class="figure-label">out of 100 for incentives &amp; points. Cardano overall: 51.3. AlphaGrowth, via the hackathon brief <span class="src">[A1, A2]</span></div>
-      <div class="figure">$38.9M</div>
-      <div class="figure-label">Cardano DeFi TVL today, down from $248.9M on 5 Nov 2025 <span class="src">[M1, M2]</span></div>
+      <div class="small" style="margin-bottom: 8px;">Incentive and points infrastructure, score out of 100</div>
+      <div class="bars">
+        <div class="bar"><span>Ethereum</span><div class="track"><div class="fill" style="width:90%"></div></div><span class="v">90</span></div>
+        <div class="bar"><span>Sui</span><div class="track"><div class="fill" style="width:37.5%"></div></div><span class="v">37.5</span></div>
+        <div class="bar us"><span>Cardano</span><div class="track"><div class="fill" style="width:28.8%"></div></div><span class="v">28.8</span></div>
+      </div>
+      <p>The report says this score "directly gates PRIME". Gap 2.3, "Advanced incentive campaign engine": zero of four capabilities on Cardano. Accrue covers all four.</p>
     </div>
     <div>
-      <ul>
-        <li>Farmed rewards arrive liquid. Minswap's farm docs describe no vesting on MIN rewards <span class="src">[K1]</span>.</li>
-        <li>Cardano distributors charge the participant about 1 ADA per claim <span class="src">[C16 to C18]</span>.</li>
-        <li>No Cardano tool we found lets a sponsor commit rewards on-chain, so they can't be withheld once published, and vest them in the same transaction.</li>
-      </ul>
+      <table>
+        <tr><th>Missing capability</th><th>Accrue</th></tr>
+        <tr><td>Programmatic configuration</td><td class="yes">Campaign datum</td></tr>
+        <tr><td>On-chain attribution</td><td class="yes">Shard token spent per grant</td></tr>
+        <tr><td>Verifiable accounting</td><td class="yes">Roots and allocation files</td></tr>
+        <tr><td>Public reporting</td><td class="yes">Report page, no wallet</td></tr>
+        <tr><td>Distribution partnerships</td><td class="road">Roadmap</td></tr>
+      </table>
     </div>
   </div>
-  <div class="foot"><span>Accrue</span><span>2</span></div>
+  <div class="foot" style="font-size: 12px;"><span>AlphaGrowth Cardano DeFi audit, category E1 and gap 2.3: gateway.pinata.cloud/ipfs/bafybeibw2hkvqy7bjb3j2rvirhexgf42prquwm4ci4qpcjk2zox7n3axpa</span><span>2</span></div>
 </section>
 
 <!-- 3 -->
-<section class="slide">
+<section class="slide z125">
   <h2>Who pays: protocols that already pay incentives</h2>
   <table>
     <tr><th>Protocol</th><th class="num">Cardano TVL</th><th>Program</th><th>Source</th></tr>
-    <tr><td>Minswap</td><td class="num">$10.4M</td><td>333k to 1M MIN a day to LP farms, rebalanced every two weeks</td><td class="src">K1, K2</td></tr>
-    <tr><td>Liqwid</td><td class="num">$3.2M</td><td>Up to 120k LQ a month to lenders and borrowers</td><td class="src">K3</td></tr>
-    <tr><td>SundaeSwap</td><td class="num">$3.1M</td><td>ISO rewards through DripDropz, then Sundae Rewards</td><td class="src">K7</td></tr>
+    <tr><td>Minswap</td><td class="num">$10.4M</td><td>333k to 1M MIN a day to LP farms</td><td class="src">K1, K2</td></tr>
+    <tr><td>Liqwid</td><td class="num">$3.2M</td><td>Up to 120k LQ a month</td><td class="src">K3</td></tr>
+    <tr><td>SundaeSwap</td><td class="num">$3.1M</td><td>ISO rewards through DripDropz, Sundae Rewards</td><td class="src">K7</td></tr>
     <tr><td>Indigo</td><td class="num">$2.5M</td><td>54.13% of INDY to DAO rewards over 5 years</td><td class="src">K4</td></tr>
     <tr><td>WingRiders</td><td class="num">$0.6M</td><td>LP farms and a boosting vault</td><td class="src">K6</td></tr>
-    <tr><td>Orcfax</td><td class="num">n/a</td><td>ISPO rewards vested over 6 months through TosiDrop</td><td class="src">K8</td></tr>
+    <tr><td>Orcfax</td><td class="num">n/a</td><td>ISPO rewards vested over 6 months</td><td class="src">K8</td></tr>
   </table>
-  <div class="callout">PRIME is the channel: ₳27.0M for LP incentives, paid to protocols under published eligibility criteria <span class="src">[P4, P8]</span>. No sponsor has signed. First conversation: PRIME Operating Group.</div>
-  <p style="margin-top: 14px;">Reward asset: ADA or any native token.</p>
+  <div class="callout">PRIME is the channel: ₳27.0M for LP incentives, paid under published criteria <span class="src">[P4, P8]</span>. Reward asset: ADA or any native token. <strong>No sponsor has signed.</strong> First conversation: the PRIME Operating Group.</div>
   <div class="foot"><span>TVL from DefiLlama, 10 Dec 2026 [M6]</span><span>3</span></div>
 </section>
 
 <!-- 4 -->
-<section class="slide">
+<section class="slide z115">
   <h2>How a campaign runs</h2>
   <div class="flow">
-    <div class="step"><div class="dot">1</div><h3>Create</h3><p>Sponsor locks the pool, mints the campaign token. The 1% fee is paid on top, same transaction.</p></div>
-    <div class="step"><div class="dot">2</div><h3>Earn</h3><p>Participants take qualifying actions during an epoch.</p></div>
-    <div class="step"><div class="dot">3</div><h3>Publish</h3><p>Sponsor signs one root per epoch, split into shards.</p></div>
-    <div class="step key"><div class="dot">4</div><h3>Claim</h3><p>Anyone submits a batch. Each claim deletes a leaf with its proof and creates a grant.</p><p class="tbd-note"><span class="tbd">[N]</span> claims per transaction, shards claim in parallel; <span class="tbd">[X]</span> transactions per 10,000 participants (measured on devnet)</p></div>
-    <div class="step"><div class="dot">5</div><h3>Vest</h3><p>Participant withdraws with ContractsLibrary <code>claimParts</code>.</p></div>
-    <div class="step"><div class="dot">6</div><h3>Top up</h3><p>Sponsor adds to the pool. 1% again, on top.</p></div>
-    <div class="step"><div class="dot">7</div><h3>Close</h3><p>After the deadline, sponsor takes back the unclaimed pool, then each grant's remainder after its recovery time.</p></div>
+    <div class="step"><div class="dot">1</div><h3>Create</h3><p>Sponsor locks the pool. 1% fee on top.</p></div>
+    <div class="step"><div class="dot">2</div><h3>Earn</h3><p>Participants act during an epoch.</p></div>
+    <div class="step"><div class="dot">3</div><h3>Publish</h3><p>Sponsor signs one root per shard.</p></div>
+    <div class="step key"><div class="dot">4</div><h3>Claim</h3><p>Anyone submits a batch. Each claim deletes a leaf and creates a grant.</p></div>
+    <div class="step"><div class="dot">5</div><h3>Vest</h3><p>Participant withdraws with <code>claimParts</code>.</p></div>
+    <div class="step"><div class="dot">6</div><h3>Top up</h3><p>Pool grows. 1% on top.</p></div>
+    <div class="step"><div class="dot">7</div><h3>Close</h3><p>After the deadline, sponsor recovers the rest.</p></div>
   </div>
   <div class="lanes"><span>Sponsor signs: 1, 3, 6, 7</span><span>Anyone submits: 4</span><span>Participant signs: 5</span></div>
-  <ul class="rules">
-    <li>Claim window: Publish must land at least <code>min_claim_window</code> before the claim deadline. A sponsor cannot publish and close straight away.</li>
-    <li>Once a shard is published, its funds leave only through claims until the deadline. No on-chain inserts.</li>
-    <li>A claim can only pay the participant. The validator rebuilds the vesting schedule from campaign fields.</li>
-  </ul>
-  <div class="foot"><span>Shard roots: Merkle Patricia Forestry</span><span>4</span></div>
+  <div class="strip">
+    <div><div class="n">25</div><div class="l">claims fit in one transaction. 30 fails on size: 19,075 of 16,384 bytes</div></div>
+    <div><div class="n">1.40 ADA</div><div class="l">fee for a default batch of 20, 12,963 bytes</div></div>
+    <div><div class="n">0.070 ADA</div><div class="l">fee per claim at 20 (0.064 at 25). Memory 46% and CPU 22% of the limit</div></div>
+    <div><div class="n">500</div><div class="l">transactions for 10,000 participants at 20 each. Shards claim in parallel</div></div>
+  </div>
+  <div class="foot"><span>Measured on Yaci devnet, one 220-allocation shard: devnet/measurements.md</span><span>4</span></div>
 </section>
 
 <!-- 5 -->
-<section class="slide">
-  <h2>Demo on preprod</h2>
-  <ol>
-    <li>Sponsor screen: create a campaign. The fee shows before signing, on top of the pool.</li>
-    <li>Two wallets deposit the demo token to the demo address. That is the qualifying action.</li>
-    <li><code>just publish-epoch</code>: the indexer reads deposits through Demeter and writes the allocation shards and roots.</li>
-    <li><code>just claim-all</code>: one transaction per shard, <span class="tbd">[N]</span> claims each. Per claim: <span class="tbd">[TBD: measured]</span> ex-units, <span class="tbd">[TBD: measured]</span> ADA in fees.</li>
-    <li>Participant screen: vested and claimable amounts move with the clock. Claim part of a grant.</li>
-    <li>Top up, then close after the deadline.</li>
-  </ol>
-  <div class="callout">Min-ADA: for token rewards the submitter fronts about 1.2 to 1.5 ADA min-UTxO per grant. It stays in the grant and goes to the participant.</div>
-  <p class="small" style="margin-top: 16px;"><span class="tbd">[TBD: campaign address, policy IDs, transaction links]</span></p>
-  <div class="foot"><span>Accrue</span><span>5</span></div>
+<section class="slide z125">
+  <h2>Live on preprod</h2>
+  <div class="cols" style="grid-template-columns: 1.1fr 1fr;">
+    <div>
+      <table class="tx">
+        <tr><th>Step</th><th>Transaction</th></tr>
+        <tr><td>Create campaign</td><td class="mono"><a href="https://preprod.cardanoscan.io/transaction/237b46b8ce03cb35ef413af6d688029f3a0b8db7419508a13451afc0855ef5ce">237b46b8…</a></td></tr>
+        <tr><td>4 qualifying deposits</td><td class="mono"><a href="https://preprod.cardanoscan.io/transaction/c120617317d338bee6f0f9511a24045a099e4589c10b41b0953f7a377f2e0047">c1206173…</a> <a href="https://preprod.cardanoscan.io/transaction/d2abfd365fb90b8a7ae31e438742ea050bda2e686c93430fb8fa0d6494be3e95">d2abfd36…</a><br><a href="https://preprod.cardanoscan.io/transaction/c40f5b64c901d47d137fe1cf933721232b9f488df7541c36774183feda9003e0">c40f5b64…</a> <a href="https://preprod.cardanoscan.io/transaction/a91b02dc1bff175c1d9128138315781740caa4e3b8c804bf80bfd9e1ac60e67d">a91b02dc…</a></td></tr>
+        <tr><td>Publish epoch 1, 2 shards</td><td class="mono"><a href="https://preprod.cardanoscan.io/transaction/cf8ec9935e0bd36d3edf1314a3d89c7266f70df1c1b562ce754a408a1878be6a">cf8ec993…</a></td></tr>
+        <tr><td>Claim, shard 0</td><td class="mono"><a href="https://preprod.cardanoscan.io/transaction/34f7404ced0b095534494219fa9697346f2f902550be5fd646a9e6d106e41fb0">34f7404c…</a></td></tr>
+        <tr><td>Claim, shard 1</td><td class="mono"><a href="https://preprod.cardanoscan.io/transaction/5eb51b913507b4306fd208097c2f682f76947e13656e39601d98b0f9a7805153">5eb51b91…</a></td></tr>
+        <tr><td>Grant withdrawal</td><td class="mono"><a href="https://preprod.cardanoscan.io/transaction/ce7ae77288c3d22c0224e702f9cde193c584e5b334489e5d462c7b0a6c2ccfbc">ce7ae772…</a></td></tr>
+      </table>
+    </div>
+    <div>
+      <div class="kv">
+        <span>Campaign script</span><span class="mono">bcc9f2bf…4762</span>
+        <span>Campaign address</span><span class="mono">addr_test1wz7vnu4l…mpva7</span>
+        <span>Settings NFT policy</span><span class="mono">c67c6b77…4987</span>
+        <span>Demo campaign id</span><span class="mono">9a0bdc8b…e584</span>
+        <span>Reward token</span><span class="mono">ACCRUE, 7397b80b…4067</span>
+      </div>
+      <div class="callout">Each claim transaction paid two grants for a 0.40 ADA fee. Each grant holds 1.72 ADA min-ADA, fronted by the submitter, which goes to the participant.</div>
+    </div>
+  </div>
+  <div class="foot"><span>Links go to preprod.cardanoscan.io. Full values: off-chain/deployments/preprod.json</span><span>5</span></div>
 </section>
 
 <!-- 6 -->
-<section class="slide">
+<section class="slide z125">
   <h2>How it earns: 1% on top of every amount funded</h2>
   <div class="cols">
     <div>
@@ -179,18 +220,18 @@
         <tr><td>Streamflow vesting</td><td>0.21 SOL + 0.19%</td><td class="src">C10</td></tr>
         <tr><td>Merkl airdrop</td><td>0.5%</td><td class="src">C2</td></tr>
         <tr class="us"><td>Accrue, treasury programs</td><td>0.5%, roadmap</td><td></td></tr>
-        <tr class="us"><td>Accrue</td><td>1% on top, paid once by the sponsor</td><td></td></tr>
+        <tr class="us"><td>Accrue</td><td>1% on top, paid once</td><td></td></tr>
         <tr><td>Merkl encompassing</td><td>1.5%</td><td class="src">C2</td></tr>
         <tr><td>Merkl standard campaign</td><td>3%, down to 1.5% above $5M</td><td class="src">C1</td></tr>
       </table>
     </div>
     <div>
-      <div class="callout" style="margin-top: 0;">The sponsor pays the fee on top of the reward pool, from its own budget. It never reduces what participants receive.</div>
-      <p style="margin-top: 16px;">The validator checks the fee against the ContractsLibrary Settings UTxO. Settings admin and fee address: multisig, keys listed in the README.</p>
-      <p>Infrastructure costs about $120 a month: two Demeter Pro I ports at $50 and one VPS <span class="src">[T5, T6]</span>.</p>
+      <div class="callout" style="margin-top: 0;">The sponsor pays the fee on top of the pool, from its own budget. Participants never lose 1%.</div>
+      <p style="margin-top: 16px;">The validator checks the fee against the ContractsLibrary Settings reference input. Admin and fee address: multisig.</p>
+      <p>Infrastructure: about $120 a month <span class="src">[T5, T6]</span>.</p>
     </div>
   </div>
-  <p class="small" style="margin-top: 18px; max-width: none;">Treasury terms, roadmap: separate Settings deployment with a published fee policy, 0.5% capped at documented cost recovery, admin and fee address held by a public multisig, annual public fee report, Apache-2.0 code PRIME can fork.</p>
+  <p class="small" style="margin-top: 18px; max-width: none;">Treasury programs such as PRIME, roadmap: separate Settings deployment with a published fee policy, 0.5% capped at documented cost recovery, public multisig for admin and fee address, annual public fee report, Apache-2.0 code PRIME can fork.</p>
   <div class="foot"><span>Model and assumptions: pitch/research.md</span><span>6</span></div>
 </section>
 
@@ -211,19 +252,19 @@
 </section>
 
 <!-- 8 -->
-<section class="slide">
+<section class="slide z135">
   <h2>Why now</h2>
   <ul>
-    <li>PRIME was enacted on 17 Aug 2026 <span class="src">[P11]</span>. Its LP incentives flow in months 5 to 12, about mid-January to mid-August 2027 <span class="src">[P6, P13]</span>.</li>
-    <li>PRIME wants TVL "that persists after incentives taper" <span class="src">[P7]</span>. Its proposal names no rail to pay or vest LP incentives <span class="src">[P10]</span>.</li>
-    <li>Galxe ended campaigns on 5 Dec 2026 <span class="src">[C14]</span>. Sablier stopped building in July <span class="src">[C8]</span>.</li>
-    <li>Merkl added its first non-EVM chain in May 2026. It was Stellar <span class="src">[C6]</span>.</li>
+    <li>PRIME was enacted on 17 Aug 2026. Its LP incentives flow in months 5 to 12, about mid-January to mid-August 2027 <span class="src">[P11, P6, P13]</span>.</li>
+    <li>It wants TVL "that persists after incentives taper" <span class="src">[P7]</span>. Its proposal names no rail to pay or vest LP incentives <span class="src">[P10]</span>.</li>
+    <li>Cardano DeFi TVL fell from $248.9M on 5 Nov 2025 to $38.9M <span class="src">[M2, M1]</span>. Minswap's docs describe no vesting on farmed MIN <span class="src">[K1]</span>.</li>
+    <li>Galxe ended campaigns on 5 Dec 2026. Sablier stopped building in July <span class="src">[C14, C8]</span>. Merkl's first non-EVM chain was Stellar <span class="src">[C6]</span>.</li>
   </ul>
   <div class="foot"><span>Accrue</span><span>8</span></div>
 </section>
 
 <!-- 9 -->
-<section class="slide">
+<section class="slide z115">
   <h2>Competition</h2>
   <table>
     <tr><th></th><th>Cardano</th><th>Vesting</th><th>Campaign allocation</th><th>Who pays</th></tr>
@@ -239,17 +280,22 @@
 </section>
 
 <!-- 10 -->
-<section class="slide">
+<section class="slide z115">
   <h2>Security</h2>
-  <ul class="tight">
-    <li>Grants use ContractsLibrary linear vesting, unchanged. Its Lean 4 proofs run against the compiled validator: completeness, soundness, and rejection of over-release, datum tampering and double satisfaction <span class="src">[T2]</span>.</li>
-    <li>Our validators rebuild each grant's vesting datum from campaign fields and require exact equality. A claim cannot shorten a schedule or redirect a grant.</li>
-    <li>One test per threat: replayed claim, redirected claim, shortened schedule, pool drain, two campaigns in one transaction, skipped fee, fake Settings, early close, publish inside the claim window, oversized batch (batch capped at <span class="tbd">N</span>, measured).</li>
-    <li>Grief by small batches: claims are permissionless, so a griefer only delivers grants to participants faster and pays the fees. Shards limit contention.</li>
-    <li>Trusted by design: the sponsor's allocation list. Indexer output and roots are public, so anyone can recompute them. Once published, a shard's funds leave only through claims until the deadline.</li>
+  <div class="strip" style="margin-top: 0; border-top: 0; padding-top: 0; grid-template-columns: repeat(3, 1fr);">
+    <div><div class="n">136</div><div class="l">Aiken tests: 132 unit, 4 property</div></div>
+    <div><div class="n">42</div><div class="l">off-chain tests</div></div>
+    <div><div class="n">64</div><div class="l">frontend tests</div></div>
+  </div>
+  <ul class="tight" style="margin-top: 18px;">
+    <li>Each row of the threat model has a test: replayed claim, redirected claim, shortened schedule, pool drain, two campaigns in one transaction, skipped fee, fake Settings, early close, publish inside the claim window, claim after the deadline.</li>
+    <li>The validator rebuilds each grant's vesting datum from campaign fields and requires exact equality.</li>
+    <li>Oversized batches fail on size, so N is capped at 25 by measurement, not by rule.</li>
+    <li>Griefing with small batches only delivers grants faster, and the griefer pays the fee.</li>
+    <li>Trusted by design: the sponsor's allocation list. Indexer output and roots are public, so anyone can recompute them.</li>
   </ul>
-  <p class="small">The Lean proofs cover ContractsLibrary vesting, not our validators. ContractsLibrary is pre-release and not audited <span class="src">[T1]</span>. <span class="tbd">[TBD: test count, devnet e2e result]</span></p>
-  <div class="foot"><span>Accrue</span><span>10</span></div>
+  <p class="small">ContractsLibrary vesting has Lean 4 proofs against its compiled validator <span class="src">[T2]</span>. They do not cover our validators. The library is pre-release and unaudited <span class="src">[T1]</span>. Ours need an external audit before mainnet.</p>
+  <div class="foot"><span>Counts from aiken check, vitest run, npm test on 10 Dec 2026</span><span>10</span></div>
 </section>
 
 <!-- 11 -->
@@ -257,36 +303,37 @@
   <h2>Tools used</h2>
   <table class="tools">
     <tr><th style="width: 2.4in;">Tool</th><th>Use</th><th style="width: 3.6in;">Where</th></tr>
-    <tr><td>cardano-init</td><td>First commit: Aiken, Mesh, Yaci devnet, <code>just build</code> and <code>just test</code></td><td></td></tr>
-    <tr><td>ContractsLibrary vesting</td><td>Every grant. On-chain: rebuild <code>VestingDatum</code>, check equality. Off-chain: <code>vestingDatumToData</code>, <code>claimParts</code>, <code>cancelParts</code>, <code>vestedQuantity</code></td><td><code>on-chain/lib/accrue/grant.ak</code><br>off-chain: <span class="tbd">[TBD: path]</span></td></tr>
-    <tr><td>ContractsLibrary Settings</td><td><code>fee_bps</code> and <code>fee_address</code> as a reference input; <code>launchParts</code>, <code>proposeParts</code>, <code>applyParts</code> for propose, delay, apply</td><td><code>on-chain/lib/protocol_settings.ak</code><br><code>off-chain/src/settings.ts</code></td></tr>
-    <tr><td>ContractsLibrary authorization</td><td>Sponsor checks on Publish, Close</td><td><code>on-chain/lib/accrue/campaign.ak</code></td></tr>
-    <tr><td>Demeter</td><td>Blockfrost-compatible API for the indexer and the preprod frontend</td><td></td></tr>
-    <tr><td>Merkle Patricia Forestry</td><td>Shard roots; claims delete leaves with proofs</td><td><code>on-chain/lib/accrue/allocations.ak</code></td></tr>
-    <tr><td>Event-triggered assets</td><td>Not in the build. A CIP-113 bond backed by ADA vaults with time-based coupons <span class="src">[T4]</span>. Upstream issue, to be filed: payees that read a datum, so coupons can pay into vesting.</td><td><span class="tbd">[TBD: issue URL]</span></td></tr>
+    <tr><td>cardano-init</td><td>First commit: Aiken, Mesh, Yaci devnet, <code>just build</code>, <code>just test</code></td><td></td></tr>
+    <tr><td>Aiken</td><td>Campaign validator, Plutus V3</td><td><code>on-chain/validators/campaign.ak</code></td></tr>
+    <tr><td>ContractsLibrary vesting</td><td>Every grant. On-chain: rebuild <code>VestingDatum</code>, check equality. Off-chain: <code>claimParts</code>, <code>vestedQuantity</code></td><td><code>on-chain/lib/accrue/grant.ak</code><br><code>off-chain/src/grants.ts</code></td></tr>
+    <tr><td>ContractsLibrary Settings</td><td><code>fee_bps</code> and <code>fee_address</code> as a reference input. Fee changes go through propose, delay, apply</td><td><code>on-chain/lib/protocol_settings.ak</code><br><code>off-chain/src/settings.ts</code></td></tr>
+    <tr><td>MeshJS</td><td>Transaction builders and the wallet in the frontend</td><td><code>off-chain/src/campaign.ts</code></td></tr>
+    <tr><td>Merkle Patricia Forestry</td><td>Shard roots. Claims delete leaves with proofs</td><td><code>on-chain/lib/accrue/allocations.ak</code></td></tr>
+    <tr><td>Event-triggered assets</td><td>Evaluated, not used. It is a time-based bond that holds ada only and needs our own CIP-113 deployment, about a day and a half solo.</td><td></td></tr>
   </table>
   <div class="foot"><span>Accrue</span><span>11</span></div>
 </section>
 
 <!-- 12 -->
-<section class="slide">
+<section class="slide z135">
   <h2>Roadmap and ask</h2>
   <div class="cols">
     <div>
       <ol>
-        <li>Dolos MiniBF first (Blockfrost-compatible, the indexer swap is a URL change), then Oura for time-weighted LP positions with rollback-safe finality.</li>
-        <li>Tx3 claim definition.</li>
-        <li>Reward streams through Event-triggered assets.</li>
-        <li>Mainnet, after an external audit, timed for PRIME Phase 3 in January 2027.</li>
+        <li>Dolos MiniBF, then Oura for time-weighted LP positions.</li>
+        <li>Tx3 claim definition, so wallets can build claims.</li>
+        <li>Reward streams through Event-triggered assets, once payees can read a datum.</li>
+        <li>Hosted campaigns at $400 a month.</li>
+        <li>Mainnet after an external audit, timed for PRIME Phase 3 in January 2027.</li>
       </ol>
     </div>
     <div>
       <p style="font-weight: 700; color: var(--accent);">Ask</p>
       <ul>
-        <li>$5,000 toward an external audit <span class="src">[H3]</span>. Gap: <span class="tbd">[TBD: audit quote]</span> minus $5,000.</li>
-        <li>Review of the treasury fee policy with Intersect.</li>
+        <li>The $5,000 mainnet award toward an external audit <span class="src">[H3]</span>.</li>
         <li>An introduction to the PRIME Operating Group and AlphaGrowth.</li>
-        <li>Two protocols willing to run a preprod campaign in January.</li>
+        <li>Review of the treasury fee policy with Intersect.</li>
+        <li>Two protocols to run a preprod campaign in January.</li>
       </ul>
     </div>
   </div>

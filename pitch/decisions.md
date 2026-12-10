@@ -8,7 +8,7 @@ Settled 10 Dec 2026. Apply these at the final deck render.
    - The report's reference implementations are Merkl, Turtle, Royco and Galxe.
    - Overall Cardano scores 51.3, tier-weighted.
 
-   How to pitch it: Accrue is the incentive campaign engine the report says is missing. It covers three of the four capabilities.
+   How to pitch it: Accrue is the incentive campaign engine the report says is missing. It covers all four capabilities. The report lists distribution partnerships as a separate absence; those are roadmap.
    - Programmatic configuration is the campaign datum.
    - Attribution: every grant comes from a transaction that spends the campaign's shard token.
    - Verifiable accounting: `allocations_hash` and the roots anchor public allocation files.

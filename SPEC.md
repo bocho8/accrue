@@ -7,7 +7,7 @@ Working name. Cardano DevX Hackathon 2026, challenge 1 (vested reward campaigns)
 - **Who pays.** Cardano protocols that pay out liquidity and usage incentives. PRIME alone budgets about $4.3M for LP incentives over 12 months (secondary sources, verify against AlphaGrowth's report before the pitch).
 - **What they get.** Rewards that vest, so farmers can't dump them the day they arrive. Allocations are committed on-chain once, and the sponsor can't withhold them after that.
 - **How it earns.** A protocol fee of 1% on every reward pool funded, enforced by the validator.
-- **Why now.** The AlphaGrowth report scores Cardano's incentive and points infrastructure 28.8, against 90 for Ethereum and 37.5 for Sui, and says it "directly gates PRIME". Its gap 2.3, "Advanced incentive campaign engine", finds zero of four capabilities on Cardano. Accrue covers three of them:
+- **Why now.** The AlphaGrowth report scores Cardano's incentive and points infrastructure 28.8, against 90 for Ethereum and 37.5 for Sui, and says it "directly gates PRIME". Its gap 2.3, "Advanced incentive campaign engine", finds zero of four capabilities on Cardano. Accrue covers all four. Distribution partnerships, which the report lists as a separate absence, are roadmap:
 
   | Capability (AlphaGrowth E1) | Accrue |
   |---|---|
