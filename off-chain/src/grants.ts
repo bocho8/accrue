@@ -15,6 +15,7 @@ import {
 } from "@contracts-library/meshjs";
 
 import { type Credential, decodeVestingDatum, parseTokenName } from "./encoding.js";
+import { blockfrostHistory, type ChainHistory, txDetail } from "./history.js";
 import { type AccrueProvider, chainTime } from "./settings.js";
 
 // Grants are plain ContractsLibrary linear vesting UTxOs. Taking the vested
@@ -36,9 +37,11 @@ const sameCredential = (a: Credential, b: Credential) => a.kind === b.kind && a.
 
 export class Grants {
   readonly address: string;
+  readonly history: ChainHistory;
   private readonly builder: TxBuilder;
 
-  constructor(private readonly input: { provider: AccrueProvider; network: NetworkInput }) {
+  constructor(private readonly input: { provider: AccrueProvider; network: NetworkInput; history?: ChainHistory }) {
+    this.history = input.history ?? blockfrostHistory(input.provider);
     this.address = vestingScriptAddress(networkConfig(input.network).networkId);
     this.builder = new TxBuilder({ network: input.network, provider: input.provider });
   }
@@ -87,13 +90,16 @@ export class Grants {
    * transaction spent. A recovered or emptied grant's history still resolves,
    * because only the creating transaction is read.
    */
-  async campaignOf(grant: GrantView, campaignPolicy: string): Promise<string | null> {
+  campaignOf(grant: GrantView, campaignPolicy: string): Promise<string | null> {
+    return this.campaignOfOutput(grant.utxo.input.txHash, campaignPolicy);
+  }
+
+  /** campaignOf for a grant output made by `txHash`, spent or not. */
+  async campaignOfOutput(txHash: string, campaignPolicy: string): Promise<string | null> {
     // The claim that made a continuing grant may be several hops back; a
     // vesting claim's own outputs carry the same datum.
-    let txHash = grant.utxo.input.txHash;
     for (let hops = 0; hops < 1000; hops++) {
-      const tx: { inputs: { tx_hash: string; address: string; amount: { unit: string }[] }[] } =
-        await this.input.provider.get(`txs/${txHash}/utxos`);
+      const tx = await txDetail(this.history, txHash);
       for (const i of tx.inputs) {
         for (const a of i.amount) {
           if (!a.unit.startsWith(campaignPolicy)) continue;
@@ -103,7 +109,7 @@ export class Grants {
       }
       const previous = tx.inputs.find((i) => i.address === this.address);
       if (!previous) return null;
-      txHash = previous.tx_hash;
+      txHash = previous.txHash;
     }
     return null;
   }

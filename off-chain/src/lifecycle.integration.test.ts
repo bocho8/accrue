@@ -8,6 +8,7 @@ import { type Allocation, buildEpoch, type EpochAllocations } from "./allocation
 import { hasBundledBlueprint } from "./blueprint.js";
 import { Accrue } from "./campaign.js";
 import { createLiveClient } from "./client.js";
+import { blockfrostHistory } from "./history.js";
 import { mintDemoToken } from "./demo.js";
 import { type Asset, assetUnit, ADA_ASSET } from "./encoding.js";
 import { Grants } from "./grants.js";
@@ -134,7 +135,7 @@ async function balance(provider: YaciProvider, address: string, unit: string): P
     await waitUntil(provider, windowEnd + 4000);
 
     // Index the window, once its blocks are final.
-    const source = new DepositSource({ api: provider, address: depositBox.address, unit: demo.unit, finalityDepth: 2 });
+    const source = new DepositSource({ history: blockfrostHistory(provider), address: depositBox.address, unit: demo.unit, finalityDepth: 2 });
     let actions = await source.actions({ from: windowStart, to: windowEnd }).catch(() => null);
     while (actions === null) {
       await waitUntil(provider, (await chainTime(provider)) + 1000);
@@ -217,6 +218,8 @@ async function balance(provider: YaciProvider, address: string, unit: string): P
     expect(seen?.epochs.map((e) => e.epoch)).toEqual([1]);
     expect(seen?.unclaimed).toBe(0n);
     expect(seen?.claimed).toBe(210_000n);
+    expect(seen?.funded).toBe(2_000_000n);
+    expect(seen?.feesPaid).toBe(20_000n);
     const clientGrants = await client.listGrants(lastP.address);
     expect(clientGrants).toHaveLength(2);
     expect(clientGrants.find((g) => g.rewardAsset.kind === "token")?.campaignId.endsWith(tokenCampaign.campaignId)).toBe(true);
@@ -257,12 +260,14 @@ async function balance(provider: YaciProvider, address: string, unit: string): P
     const sponsorCred = { kind: "key" as const, hash: sponsor.keyHash };
     const nowForRecovery = await chainTime(provider);
     const recoverable = (await grants.list({ locker: sponsorCred })).filter(
-      (g) => g.datum.recoveryTime <= nowForRecovery,
+      (g) => g.datum.recoveryTime <= nowForRecovery && g.datum.vesting[0].policyId === demo.policyId,
     );
     expect(recoverable.length).toBeGreaterThan(0);
     const recovered = await grants.recover(sponsor.wallet, recoverable[0].ref);
     await send(recovered.built, sponsor.address);
     expect((await grants.list({ locker: sponsorCred })).some((g) => g.ref === recoverable[0].ref)).toBe(false);
+    // The client finds the Cancel in the vesting history and counts it.
+    expect((await client.getCampaign(tokenCampaign.campaignId))?.recovered).toBe(recovered.amount);
 
     // Top up: the pool grows by the amount and the fee is paid on it.
     const poolBefore = (await accrue.campaign(tokenCampaign.campaignId))!.pool;

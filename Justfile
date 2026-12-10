@@ -32,6 +32,9 @@ test-off-chain:
 deploy-preprod:
     @just -f off-chain/Justfile deploy-preprod
 
+demo-preprod:
+    @just -f off-chain/Justfile demo-preprod
+
 publish-epoch campaign epoch:
     @just -f off-chain/Justfile publish-epoch {{campaign}} {{epoch}}
 

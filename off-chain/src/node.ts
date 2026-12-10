@@ -14,6 +14,7 @@ import {
 import { Accrue, type AccrueConfig } from "./campaign.js";
 import type { Deployment } from "./deployment.js";
 import { Grants } from "./grants.js";
+import { blockfrostHistory, type ChainHistory, koiosHistory, koiosUrl } from "./history.js";
 import { type AccrueProvider, chainTime, type SettingsDeployment } from "./settings.js";
 
 export type { CampaignRecord, Deployment } from "./deployment.js";
@@ -30,8 +31,8 @@ export type Network = keyof typeof NETWORK_IDS;
 //   PROVIDER=blockfrost     Blockfrost, PROVIDER_KEY is the project id.
 //   PROVIDER=demeter        Demeter's Blockfrost port, PROVIDER_KEY is the port key.
 //   PROVIDER=koios or unset Koios. PROVIDER_KEY is an optional bearer token.
-// Koios needs no key, so it is the fallback. The deposit indexer needs a
-// Blockfrost-style API (Blockfrost, Demeter or Yaci): Koios can't serve it.
+// Koios needs no key, so it is the fallback. Transaction history (the
+// indexer, claim history, the client's report) reads whichever is chosen.
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
   | { kind: "blockfrost"; url: string }
@@ -103,6 +104,13 @@ export function createProvider(config: ProviderConfig): AccrueProvider & { get(p
   }
 }
 
+/** Transaction history from the same API as the provider. */
+export function createHistory(config: ProviderConfig, provider: AccrueProvider & { get(path: string): Promise<any> }): ChainHistory {
+  return config.kind === "koios"
+    ? koiosHistory({ url: koiosUrl(config.network), token: config.token })
+    : blockfrostHistory(provider);
+}
+
 /** Human-readable provider name, without any key. */
 export function describeProvider(config: ProviderConfig): string {
   if (config.kind === "yaci") return `devnet at ${config.url}`;
@@ -154,12 +162,15 @@ export async function createWallet(
   env: Pick<AccrueEnv, "networkId">,
   provider: AccrueProvider,
   words: string[],
+  /** BIP-44 account. The demo's participants are accounts 1 and up of the deployer's mnemonic. */
+  accountIndex = 0,
 ): Promise<MeshWallet> {
   const wallet = new MeshWallet({
     networkId: env.networkId,
     fetcher: provider,
     submitter: provider,
     key: { type: "mnemonic", words },
+    accountIndex,
   });
   await wallet.init();
   return wallet;
@@ -168,11 +179,12 @@ export async function createWallet(
 /** Provider, network, wallet and the Accrue and Grants modules for a deployment. */
 export async function connect(env: AccrueEnv, deployment: Deployment | null) {
   const provider = createProvider(env.provider);
+  const history = createHistory(env.provider, provider);
   const network = await resolveNetwork(env, provider);
   const wallet = await createWallet(env, provider, env.mnemonic);
-  const accrue = deployment ? new Accrue({ provider, network, config: accrueConfig(deployment) }) : null;
-  const grants = new Grants({ provider, network });
-  return { provider, network, wallet, accrue, grants };
+  const accrue = deployment ? new Accrue({ provider, network, config: accrueConfig(deployment), history }) : null;
+  const grants = new Grants({ provider, network, history });
+  return { provider, history, network, wallet, accrue, grants };
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "campaign": "9a0bdc8b773a575d8c6dfd6d1c75b7606428506b4c54d70d852ee584",
+  "epoch": 1,
+  "window": {
+    "from": 1796928944000,
+    "to": 1796929844000
+  },
+  "qualifyingVolume": "1000000000",
+  "actions": [
+    {
+      "participant": {
+        "kind": "key",
+        "hash": "1c54aef3588397d884ccd94710fd638e51f1c9be9bd7ede9dd179ecf"
+      },
+      "weight": "100000000",
+      "txHash": "c120617317d338bee6f0f9511a24045a099e4589c10b41b0953f7a377f2e0047",
+      "time": 1796928971000
+    },
+    {
+      "participant": {
+        "kind": "key",
+        "hash": "11c21d6401d55100953f73e4507c4ab8a189da106fcb406e17423e05"
+      },
+      "weight": "200000000",
+      "txHash": "d2abfd365fb90b8a7ae31e438742ea050bda2e686c93430fb8fa0d6494be3e95",
+      "time": 1796929045000
+    },
+    {
+      "participant": {
+        "kind": "key",
+        "hash": "f6bd57b644ee921831b350e160ec79ca2101caeccec19e9326b96289"
+      },
+      "weight": "300000000",
+      "txHash": "c40f5b64c901d47d137fe1cf933721232b9f488df7541c36774183feda9003e0",
+      "time": 1796929067000
+    },
+    {
+      "participant": {
+        "kind": "key",
+        "hash": "3402845b055fd43dfb86f89d605d23c4a93e16ce8197182219c1c4b6"
+      },
+      "weight": "400000000",
+      "txHash": "a91b02dc1bff175c1d9128138315781740caa4e3b8c804bf80bfd9e1ac60e67d",
+      "time": 1796929151000
+    }
+  ]
+}

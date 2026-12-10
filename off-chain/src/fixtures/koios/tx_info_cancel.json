@@ -1,0 +1,192 @@
+[
+ {
+  "tx_hash": "503496b19d05e204e83e12dafc77b818347586749fc8720ae4ecba6f5ccc6ffc",
+  "block_hash": "ddc4549807096ef7e6e0deef4c815afa61fbafeb409c383c18a06c26144c580c",
+  "block_height": 5513542,
+  "epoch_no": 330,
+  "epoch_slot": 324514,
+  "absolute_slot": 141242914,
+  "tx_timestamp": 1796926114,
+  "tx_block_index": 17,
+  "tx_size": 2325,
+  "total_output": "8144206",
+  "fee": "262239",
+  "treasury_donation": "0",
+  "deposit": "0",
+  "invalid_before": "141242774",
+  "invalid_after": null,
+  "collateral_inputs": [],
+  "collateral_output": null,
+  "reference_inputs": [],
+  "inputs": [
+   {
+    "value": "8406445",
+    "tx_hash": "b893015f88538dd39aadcc530506bc1ff776d33498b4656e7fefdee50b0f06ac",
+    "tx_index": 0,
+    "asset_list": [],
+    "datum_hash": "9b2c8f66a350606efe829a4f60c5831d3395690dc568a6dc3d159f8b38e38c80",
+    "stake_addr": null,
+    "inline_datum": {
+     "bytes": null,
+     "value": {
+      "fields": [
+       {
+        "fields": [
+         {
+          "bytes": "f09d0ba4d4906a6dd0f80da5d6c6fb2f87bfaefc9d59e6bb4aa29d9a"
+         }
+        ],
+        "constructor": 1
+       },
+       {
+        "fields": [
+         {
+          "bytes": "159900200c78f658ba5425fb3ef1f81b2bac74c560366f2e232b7039"
+         }
+        ],
+        "constructor": 0
+       },
+       {
+        "list": [
+         {
+          "fields": [
+           {
+            "bytes": ""
+           },
+           {
+            "bytes": ""
+           },
+           {
+            "int": 20000000
+           }
+          ],
+          "constructor": 0
+         }
+        ]
+       },
+       {
+        "int": 1796925186869
+       },
+       {
+        "int": 1796925546869
+       },
+       {
+        "int": 1796925906869
+       }
+      ],
+      "constructor": 0
+     }
+    },
+    "payment_addr": {
+     "cred": "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1",
+     "bech32": "addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq"
+    },
+    "reference_script": null
+   }
+  ],
+  "outputs": [
+   {
+    "value": "8144206",
+    "tx_hash": "503496b19d05e204e83e12dafc77b818347586749fc8720ae4ecba6f5ccc6ffc",
+    "tx_index": 0,
+    "asset_list": [],
+    "datum_hash": null,
+    "stake_addr": "stake_test1uq7gny750sjs2hp433rymknc82jnhnj6c6tspzcqy8s54aqd5edpz",
+    "inline_datum": null,
+    "payment_addr": {
+     "cred": "159900200c78f658ba5425fb3ef1f81b2bac74c560366f2e232b7039",
+     "bech32": "addr_test1qq2ejqpqp3u0vk962sjlk0h3lqdjhtr5c4srvmewyv4hqwfu3xfaglp9q4wrtrzxfhd8sw498089435hqz9sqg0pft6qeg85g7"
+    },
+    "reference_script": null
+   }
+  ],
+  "withdrawals": [],
+  "assets_minted": [],
+  "metadata": null,
+  "certificates": [],
+  "native_scripts": [],
+  "plutus_contracts": [
+   {
+    "size": 1886,
+    "input": {
+     "datum": {
+      "hash": "9b2c8f66a350606efe829a4f60c5831d3395690dc568a6dc3d159f8b38e38c80",
+      "value": {
+       "fields": [
+        {
+         "fields": [
+          {
+           "bytes": "f09d0ba4d4906a6dd0f80da5d6c6fb2f87bfaefc9d59e6bb4aa29d9a"
+          }
+         ],
+         "constructor": 1
+        },
+        {
+         "fields": [
+          {
+           "bytes": "159900200c78f658ba5425fb3ef1f81b2bac74c560366f2e232b7039"
+          }
+         ],
+         "constructor": 0
+        },
+        {
+         "list": [
+          {
+           "fields": [
+            {
+             "bytes": ""
+            },
+            {
+             "bytes": ""
+            },
+            {
+             "int": 20000000
+            }
+           ],
+           "constructor": 0
+          }
+         ]
+        },
+        {
+         "int": 1796925186869
+        },
+        {
+         "int": 1796925546869
+        },
+        {
+         "int": 1796925906869
+        }
+       ],
+       "constructor": 0
+      }
+     },
+     "redeemer": {
+      "fee": "4514",
+      "unit": {
+       "mem": "54737",
+       "steps": "18800701"
+      },
+      "datum": {
+       "hash": "8392f0c940435c06888f9bdb8c74a95dc69f156367d6a089cf008ae05caae01e",
+       "value": {
+        "fields": [],
+        "constructor": 1
+       }
+      },
+      "purpose": "spend"
+     }
+    },
+    "address": "addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq",
+    "bytecode": null,
+    "script_hash": "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1",
+    "spends_input": {
+     "tx_hash": "b893015f88538dd39aadcc530506bc1ff776d33498b4656e7fefdee50b0f06ac",
+     "tx_index": 0
+    },
+    "valid_contract": true
+   }
+  ],
+  "voting_procedures": [],
+  "proposal_procedures": []
+ }
+]

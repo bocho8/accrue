@@ -5,8 +5,15 @@ export * from "./blueprint.js";
 export * from "./campaign.js";
 export * from "./encoding.js";
 export * from "./grants.js";
+export * from "./history.js";
 export * from "./indexer.js";
 export * from "./settings.js";
 export * from "./deployment.js";
-export { type AccrueClient, type AllocationStore, createLiveClient, type LiveClientOptions } from "./client.js";
+export {
+  type AccrueClient,
+  type AllocationStore,
+  createLiveClient,
+  type LiveClientOptions,
+  urlAllocationStore,
+} from "./client.js";
 export * from "./demo.js";

@@ -11,11 +11,25 @@ import {
 
 import { type AllocationFile, parseAllocationFile } from "./allocations.js";
 import { Accrue, type ShardView, walletCredential } from "./campaign.js";
-import type { CampaignRecord, Deployment } from "./deployment.js";
-import { type Asset, assetUnit, type Credential, decodeCampaignDatum, parseTokenName } from "./encoding.js";
+import {
+  actionsFileUrl,
+  allocationFileUrl,
+  type CampaignRecord,
+  type Deployment,
+  type TokenRegistry,
+} from "./deployment.js";
+import {
+  type Asset,
+  assetUnit,
+  type Credential,
+  decodeCampaignDatum,
+  decodeVestingDatum,
+  parseTokenName,
+} from "./encoding.js";
 import { type GrantView, Grants } from "./grants.js";
-import { computeEpoch, DepositSource, epochWindow } from "./indexer.js";
-import { type AccrueProvider, chainTime, quoteFee } from "./settings.js";
+import { blockfrostHistory, type ChainHistory } from "./history.js";
+import { computeEpoch, DepositSource, type EpochActions, epochWindow } from "./indexer.js";
+import { type AccrueProvider, chainTime, feeDue, quoteFee } from "./settings.js";
 
 // An adapter that gives the frontend's AccrueClient interface
 // (frontend/src/accrue/client.ts) over this library. The types below repeat
@@ -23,15 +37,15 @@ import { type AccrueProvider, chainTime, quoteFee } from "./settings.js";
 // expects an AccrueClient without this package importing the frontend.
 //
 // What the chain cannot give, and how this adapter fills it:
-// - Token ticker and decimals: the asset name as text and 0 decimals. A token
-//   registry lookup belongs in the frontend.
+// - Token ticker and decimals: from the deployment's token registry
+//   (tokensUrl), else the asset name as text and 0 decimals.
 // - Epoch windows and budgets: from the deployment's campaign plan, which is
 //   off-chain. Campaigns created through this client get a default plan.
-// - Allocation files: loaded and stored through `allocations`, which the host
-//   supplies (a static host, an object store, the repo's allocations/ dir).
-// - funded, feesPaid, recovered and the report's snapshots need transaction
-//   history. They come from Blockfrost-style `assets/<unit>/transactions` when
-//   the provider serves it, and are 0 (or one current snapshot) otherwise.
+// - Allocation files and the indexer's actions files: read from
+//   `allocations`, by default the deployment's allocationsUrl.
+// - funded, feesPaid, published epochs and recovered come from transaction
+//   history through a ChainHistory (Koios or a Blockfrost-style API).
+// - The report has one snapshot, taken now.
 
 export interface RewardAsset {
   kind: "ada" | "token";
@@ -141,18 +155,30 @@ export interface AccrueClient {
   fetchAllocationFile(url: string): Promise<Uint8Array>;
 }
 
-/** Where allocation files live. The CLI writes them under allocations/<campaign>/<epoch>.json. */
+/** Where allocation files live. The CLI writes them under deployments/<network>/allocations/<campaign>/<epoch>.json. */
 export interface AllocationStore {
   url(campaignId: string, epoch: number): string;
-  /** Publish a file; must make it readable at `url` before the Publish tx goes out. */
-  store?(campaignId: string, epoch: number, text: string): Promise<void>;
+  /** The indexer's actions file for the epoch. Defaults to <epoch>.actions.json next to the allocation file. */
+  actionsUrl?(campaignId: string, epoch: number): string;
+  /** Publish both files; the allocation file must be readable at `url` before the Publish tx goes out. */
+  store?(campaignId: string, epoch: number, files: { allocations: string; actions: string }): Promise<void>;
 }
+
+/** Files served under one base URL, as the deployment's allocationsUrl describes. */
+export const urlAllocationStore = (base: string): AllocationStore => ({
+  url: (campaignId, epoch) => allocationFileUrl(base, campaignId, epoch),
+});
 
 export type LiveClientOptions = {
   provider: AccrueProvider;
   network: NetworkInput;
   deployment: Deployment;
-  allocations: AllocationStore;
+  /** Defaults to the deployment's allocationsUrl. */
+  allocations?: AllocationStore;
+  /** Transaction history. Defaults to reading the provider as a Blockfrost-style API. */
+  history?: ChainHistory;
+  /** Ticker and decimals per unit. Read from the deployment's tokensUrl when left out. */
+  tokens?: TokenRegistry;
   /** Signs and pays. Reads work without one. */
   wallet?: TxWallet;
   /** Blocks a deposit must be buried under before the indexer counts it. */
@@ -174,13 +200,34 @@ function credentialOf(address: string): Credential {
 
 export function createLiveClient(options: LiveClientOptions): AccrueClient {
   const { provider, network, deployment } = options;
+  const chain = options.history ?? blockfrostHistory(provider);
   const accrue = new Accrue({
     provider,
     network,
     config: { settings: deployment.settings, referenceScript: deployment.referenceScript },
+    history: chain,
   });
-  const grants = new Grants({ provider, network });
+  const grants = new Grants({ provider, network, history: chain });
   const doFetch = options.fetch ?? fetch;
+  const store: AllocationStore =
+    options.allocations ??
+    (deployment.allocationsUrl
+      ? urlAllocationStore(deployment.allocationsUrl)
+      : { url: () => { throw new Error("The deployment has no allocationsUrl"); } });
+  const actionsUrl = (id: string, epoch: number) => store.actionsUrl?.(id, epoch) ?? actionsFileUrl(store.url(id, epoch));
+
+  let registry: Promise<TokenRegistry> | null = options.tokens ? Promise.resolve(options.tokens) : null;
+  const tokens = () => {
+    if (!registry) {
+      const url = deployment.tokensUrl;
+      registry = url
+        ? doFetch(url)
+            .then((r) => (r.ok ? (r.json() as Promise<TokenRegistry>) : {}))
+            .catch(() => ({}))
+        : Promise.resolve({});
+    }
+    return registry;
+  };
   const finalityDepth = options.finalityDepth ?? 10;
 
   const wallet = (): TxWallet => {
@@ -194,10 +241,17 @@ export function createLiveClient(options: LiveClientOptions): AccrueClient {
   };
   const addressOf = (c: Credential) =>
     serializeAddressObj(c.kind === "key" ? pubKeyAddress(c.hash) : scriptAddress(c.hash), accrue.networkId);
-  const rewardAsset = (a: Asset): RewardAsset =>
-    a.policyId === ""
-      ? { kind: "ada", policyId: "", assetName: "", ticker: "₳", decimals: 6 }
-      : { kind: "token", policyId: a.policyId, assetName: a.assetName, ticker: safeText(a.assetName), decimals: 0 };
+  const rewardAsset = async (a: Asset): Promise<RewardAsset> => {
+    if (a.policyId === "") return { kind: "ada", policyId: "", assetName: "", ticker: "₳", decimals: 6 };
+    const known = (await tokens())[a.policyId + a.assetName];
+    return {
+      kind: "token",
+      policyId: a.policyId,
+      assetName: a.assetName,
+      ticker: known?.ticker ?? safeText(a.assetName),
+      decimals: known?.decimals ?? 0,
+    };
+  };
   const plan = (id: string) => deployment.campaigns.find((c) => c.id === id) ?? null;
 
   const fileCache = new Map<string, AllocationFile>();
@@ -205,7 +259,7 @@ export function createLiveClient(options: LiveClientOptions): AccrueClient {
     const key = `${id}/${epoch}`;
     const cached = fileCache.get(key);
     if (cached) return cached;
-    const res = await doFetch(options.allocations.url(id, epoch));
+    const res = await doFetch(store.url(id, epoch));
     if (!res.ok) throw new Error(`Allocation file for epoch ${epoch} returned HTTP ${res.status}`);
     const parsed = await parseAllocationFile(await res.text());
     if (parsed.hash !== hash) throw new Error(`Allocation file for epoch ${epoch} does not match its on-chain hash`);
@@ -214,58 +268,102 @@ export function createLiveClient(options: LiveClientOptions): AccrueClient {
   }
   const fileFor = (s: ShardView) => loadFile(s.id, s.shard.epoch, s.shard.allocationsHash);
 
-  /** Published epochs from the campaign token's history: the shards each Publish made. */
-  async function history(id: string) {
+  /** Funding, fees and published epochs from the campaign token's history. */
+  async function timeline(id: string) {
     const unit = accrue.script.hash + `00${id}`;
+    const shardUnit = accrue.script.hash + `01${id}`;
     const fundings: bigint[] = [];
     let feesPaid = 0n;
     let createdAt = 0;
+    let createdHeight = 0;
     const published = new Map<number, { txHash: string; at: number; hash: string; shards: { index: number; root: string; allocated: bigint }[] }>();
-    let txs: { tx_hash: string; block_time: number }[] = [];
-    try {
-      txs = await provider.get(`assets/${unit}/transactions?order=asc&count=100`);
-    } catch {
-      return { fundings, feesPaid, createdAt, published, complete: false };
-    }
     const fee = await accrue.fee().catch(() => null);
-    for (const tx of txs) {
-      const utxos: ApiTx = await provider.get(`txs/${tx.tx_hash}/utxos`);
-      const campaignIn = utxos.inputs.find((i) => i.amount.some((a) => a.unit === unit));
-      const campaignOut = utxos.outputs.find((o) => o.amount.some((a) => a.unit === unit));
-      const datumCbor = campaignOut?.inline_datum ?? null;
-      const reward = datumCbor ? decodeCampaignDatum(datumCbor) : null;
-      const rewardUnit = reward?.kind === "campaign" ? assetUnit(reward.campaign.reward) : null;
-      if (!rewardUnit) continue;
-      const qty = (amount: { unit: string; quantity: string }[]) =>
-        BigInt(amount.find((a) => a.unit === rewardUnit)?.quantity ?? "0");
-      const before = campaignIn ? qty(campaignIn.amount) : 0n;
-      const after = qty(campaignOut!.amount);
-      if (!campaignIn) createdAt = tx.block_time * 1000;
+    const refs = await chain.assetTxs(unit);
+    for (const tx of await chain.txs(refs.map((r) => r.txHash))) {
+      const campaignIn = tx.inputs.find((i) => i.amount.some((a) => a.unit === unit));
+      const campaignOut = tx.outputs.find((o) => o.amount.some((a) => a.unit === unit));
+      const reward = campaignOut?.inlineDatum ? decodeCampaignDatum(campaignOut.inlineDatum) : null;
+      if (reward?.kind !== "campaign") continue;
+      const rewardUnit = assetUnit(reward.campaign.reward);
+      const before = campaignIn ? quantityOf(campaignIn.amount, rewardUnit) : 0n;
+      const after = quantityOf(campaignOut!.amount, rewardUnit);
+      if (!campaignIn) {
+        createdAt = tx.blockTime;
+        createdHeight = tx.blockHeight;
+      }
       if (after > before) {
         fundings.push(after - before);
+        // The validator wants an output to the fee address holding at least
+        // the fee. Count the fee, not the output: when the sponsor is the fee
+        // address its change lands there too.
         if (fee) {
-          feesPaid += utxos.outputs.filter((o) => o.address === fee.fee.feeAddress).reduce((s, o) => s + qty(o.amount), 0n);
+          const due = feeDue(after - before, fee.fee.feeBps);
+          if (tx.outputs.some((o) => o.address === fee.fee.feeAddress && quantityOf(o.amount, rewardUnit) >= due)) feesPaid += due;
         }
       }
-      const shardOuts = utxos.outputs.filter((o) => o.amount.some((a) => a.unit === accrue.script.hash + `01${id}`));
-      if (campaignIn && shardOuts.length > 0) {
-        for (const o of shardOuts) {
-          const d = decodeCampaignDatum(o.inline_datum!);
-          if (d.kind !== "shard") continue;
-          const entry = published.get(d.shard.epoch) ?? { txHash: tx.tx_hash, at: tx.block_time * 1000, hash: d.shard.allocationsHash, shards: [] };
-          entry.shards.push({ index: d.shard.shard, root: d.shard.allocations, allocated: qty(o.amount) });
-          published.set(d.shard.epoch, entry);
-        }
+      if (!campaignIn) continue;
+      for (const o of tx.outputs.filter((o) => o.amount.some((a) => a.unit === shardUnit))) {
+        const d = decodeCampaignDatum(o.inlineDatum!);
+        if (d.kind !== "shard") continue;
+        const entry = published.get(d.shard.epoch) ?? { txHash: tx.txHash, at: tx.blockTime, hash: d.shard.allocationsHash, shards: [] };
+        entry.shards.push({ index: d.shard.shard, root: d.shard.allocations, allocated: quantityOf(o.amount, rewardUnit) });
+        published.set(d.shard.epoch, entry);
       }
     }
-    return { fundings, feesPaid, createdAt, published, complete: true };
+    return { fundings, feesPaid, createdAt, createdHeight, published };
+  }
+
+  /**
+   * What the sponsor took back from this campaign's grants: the reward held
+   * by each grant a vesting Cancel spent. Reads the vesting address from the
+   * campaign's creation on; other users of the vesting script share it, so
+   * grants are matched by locker, asset and the claim that made them.
+   */
+  async function recoveredOf(id: string, sponsor: Credential, reward: Asset, fromHeight: number): Promise<bigint> {
+    const rewardUnit = assetUnit(reward);
+    const vestingHash = deserializeAddress(accrue.vestingAddress).scriptHash;
+    const refs = await chain.addressTxs(accrue.vestingAddress, { fromHeight: Math.max(0, fromHeight - 1) });
+    let total = 0n;
+    for (const tx of await chain.txs(refs.map((r) => r.txHash))) {
+      const ours = tx.inputs.filter((i) => {
+        if (i.address !== accrue.vestingAddress || !i.inlineDatum) return false;
+        try {
+          const d = decodeVestingDatum(i.inlineDatum);
+          return sameCredential(d.locker, sponsor) && d.vesting.length === 1 && assetUnit(d.vesting[0]) === rewardUnit;
+        } catch {
+          return false;
+        }
+      });
+      if (ours.length === 0) continue;
+      const cancels = (await chain.redeemers(tx.txHash)).filter(
+        (r) => r.purpose === "spend" && r.scriptHash === vestingHash && r.constructor === VESTING_CANCEL && r.spends,
+      );
+      for (const input of ours) {
+        if (!cancels.some((c) => c.spends!.txHash === input.txHash && c.spends!.outputIndex === input.outputIndex)) continue;
+        if ((await grants.campaignOfOutput(input.txHash, accrue.script.hash)) !== id) continue;
+        total += quantityOf(input.amount, rewardUnit);
+      }
+    }
+    return total;
+  }
+
+  /** The indexer's qualifying volume for an epoch, from its actions file. */
+  async function qualifyingVolume(id: string, epoch: number): Promise<bigint> {
+    try {
+      const res = await doFetch(actionsUrl(id, epoch));
+      if (!res.ok) return 0n;
+      const file = (await res.json()) as EpochActions;
+      return file.campaign === id && file.epoch === epoch ? BigInt(file.qualifyingVolume) : 0n;
+    } catch {
+      return 0n;
+    }
   }
 
   async function toCampaign(id: string): Promise<Campaign | null> {
     const { campaigns, shards } = await accrue.scan();
     const live = campaigns.find((c) => c.id === id);
     const liveShards = shards.filter((s) => s.id === id);
-    const h = await history(id);
+    const h = await timeline(id);
     const terms = live?.campaign ?? liveShards[0]?.shard;
     if (!terms) return null;
     const minClaimWindow = live?.campaign.minClaimWindow ?? 0;
@@ -303,24 +401,24 @@ export function createLiveClient(options: LiveClientOptions): AccrueClient {
         allocated,
         txHash: p.txHash,
         shards: shardsOut,
-        qualifyingVolume: 0n,
+        qualifyingVolume: await qualifyingVolume(id, epoch),
         allocationsHash: p.hash,
         allocationsRoot: p.shards[0]?.root,
-        allocationsUrl: options.allocations.url(id, epoch),
+        allocationsUrl: store.url(id, epoch),
       });
     }
     const funded = h.fundings.reduce((s, f) => s + f, 0n);
     return {
       id: accrue.script.hash + `00${id}`,
       sponsor: addressOf(terms.sponsor),
-      rewardAsset: rewardAsset(terms.reward),
+      rewardAsset: await rewardAsset(terms.reward),
       pool: live?.pool ?? 0n,
       funded,
       unclaimed,
       unclaimedCount,
       claimed: publishedTotal - unclaimed,
       feesPaid: h.feesPaid,
-      recovered: 0n,
+      recovered: await recoveredOf(id, terms.sponsor, terms.reward, h.createdHeight).catch(() => 0n),
       vestCliffMs: terms.vestCliff,
       vestDurationMs: terms.vestDuration,
       recoveryAfterMs: terms.recoveryAfter,
@@ -340,7 +438,7 @@ export function createLiveClient(options: LiveClientOptions): AccrueClient {
     return {
       ref: g.ref,
       campaignId: campaign ? accrue.script.hash + `00${campaign}` : "",
-      rewardAsset: rewardAsset(asset),
+      rewardAsset: await rewardAsset(asset),
       participant: addressOf(g.datum.beneficiary),
       total: asset.total,
       vested,
@@ -372,12 +470,14 @@ export function createLiveClient(options: LiveClientOptions): AccrueClient {
       const utxos: UTxO[] = await provider.fetchAddressUTxOs(owner);
       const totals = new Map<string, bigint>();
       for (const a of utxos.flatMap((u) => u.output.amount)) totals.set(a.unit, (totals.get(a.unit) ?? 0n) + BigInt(a.quantity));
-      return [...totals.entries()]
-        .filter(([unit]) => !unit.startsWith(accrue.script.hash))
-        .map(([unit, balance]) => ({
-          asset: rewardAsset(unit === "lovelace" ? { policyId: "", assetName: "" } : { policyId: unit.slice(0, 56), assetName: unit.slice(56) }),
-          balance,
-        }));
+      return Promise.all(
+        [...totals.entries()]
+          .filter(([unit]) => !unit.startsWith(accrue.script.hash))
+          .map(async ([unit, balance]) => ({
+            asset: await rewardAsset(unit === "lovelace" ? { policyId: "", assetName: "" } : { policyId: unit.slice(0, 56), assetName: unit.slice(56) }),
+            balance,
+          })),
+      );
     },
 
     async quoteFee(amount) {
@@ -414,10 +514,10 @@ export function createLiveClient(options: LiveClientOptions): AccrueClient {
       const id = idOf(campaignId);
       const record = plan(id);
       if (!record) throw new Error("This campaign has no epoch plan in the deployment, so its epochs can't be indexed");
-      const source = new DepositSource({ api: provider, address: record.deposits.address, unit: record.deposits.unit, finalityDepth });
+      const source = new DepositSource({ history: chain, address: record.deposits.address, unit: record.deposits.unit, finalityDepth });
       const computed = await computeEpoch({ campaign: id, epoch, plan: record, source });
-      if (!options.allocations.store) throw new Error("No allocation store: the file must be published before its root");
-      await options.allocations.store(id, epoch, computed.text);
+      if (!store.store) throw new Error("No allocation store: the file must be published before its root");
+      await store.store(id, epoch, { allocations: computed.text, actions: computed.actionsText });
       return { txHash: await submit(await accrue.publishEpoch(wallet(), id, computed)) };
     },
 
@@ -458,7 +558,7 @@ export function createLiveClient(options: LiveClientOptions): AccrueClient {
           if (a.beneficiary.kind !== who.kind || a.beneficiary.hash !== who.hash) continue;
           out.push({
             campaignId: accrue.script.hash + `00${shard.id}`,
-            rewardAsset: rewardAsset(shard.shard.reward),
+            rewardAsset: await rewardAsset(shard.shard.reward),
             epoch: a.epoch,
             participant,
             amount: a.amount,
@@ -515,7 +615,7 @@ export function createLiveClient(options: LiveClientOptions): AccrueClient {
             unclaimed: campaign.unclaimed,
             vesting,
             paidOut: campaign.claimed - vesting,
-            recovered: 0n,
+            recovered: campaign.recovered,
           },
         ],
         activityUnit: record ? safeText(record.deposits.unit.slice(56)) : "",
@@ -530,10 +630,13 @@ export function createLiveClient(options: LiveClientOptions): AccrueClient {
   };
 }
 
-type ApiTx = {
-  inputs: { address: string; amount: { unit: string; quantity: string }[] }[];
-  outputs: { address: string; amount: { unit: string; quantity: string }[]; inline_datum?: string | null }[];
-};
+/** The vesting validator's Cancel redeemer is Constr 1 []. */
+const VESTING_CANCEL = 1;
+
+const quantityOf = (amount: { unit: string; quantity: string }[], unit: string) =>
+  amount.filter((a) => a.unit === unit).reduce((s, a) => s + BigInt(a.quantity), 0n);
+
+const sameCredential = (a: Credential, b: Credential) => a.kind === b.kind && a.hash === b.hash;
 
 /** An asset name as text when it is printable, else its hex. */
 function safeText(hex: string): string {

@@ -28,6 +28,7 @@ import {
   shardAllocations,
 } from "./allocations.js";
 import { campaignScript, type CampaignScript, vestingScriptHash } from "./blueprint.js";
+import { blockfrostHistory, type ChainHistory, txDetail } from "./history.js";
 import {
   type Asset,
   assetUnit,
@@ -97,11 +98,19 @@ export class Accrue {
   readonly vestingAddress: string;
   readonly settings: SettingsRef;
   readonly networkId: 0 | 1;
+  readonly history: ChainHistory;
   private readonly builder: TxBuilder;
 
   constructor(
-    private readonly input: { provider: AccrueProvider; network: NetworkInput; config: AccrueConfig },
+    private readonly input: {
+      provider: AccrueProvider;
+      network: NetworkInput;
+      config: AccrueConfig;
+      /** Defaults to reading the provider as a Blockfrost-style API. */
+      history?: ChainHistory;
+    },
   ) {
+    this.history = input.history ?? blockfrostHistory(input.provider);
     this.networkId = networkConfig(input.network).networkId === 1 ? 1 : 0;
     this.settings = settingsRefFor(input.config.settings, this.networkId);
     this.script = campaignScript({
@@ -344,15 +353,15 @@ export class Accrue {
     const campaignUnit = this.script.hash + campaignTokenName(shard.id);
     let txHash = shard.utxo.input.txHash;
     for (let hops = 0; hops < 10_000; hops++) {
-      const tx: ApiTxUtxos = await this.input.provider.get(`txs/${txHash}/utxos`);
+      const tx = await txDetail(this.history, txHash);
       if (tx.inputs.some((i) => i.amount.some((a) => a.unit === campaignUnit))) break;
       for (const o of tx.outputs) {
-        if (o.address !== this.vestingAddress || !o.inline_datum) continue;
-        claimed.add(decodeVestingDatum(o.inline_datum).beneficiary.hash);
+        if (o.address !== this.vestingAddress || !o.inlineDatum) continue;
+        claimed.add(decodeVestingDatum(o.inlineDatum).beneficiary.hash);
       }
       const previous = tx.inputs.find((i) => i.amount.some((a) => a.unit === shardUnit));
       if (!previous) throw new Error(`Lost the shard's history at ${txHash}`);
-      txHash = previous.tx_hash;
+      txHash = previous.txHash;
     }
     const left = all.filter((a) => !claimed.has(a.beneficiary.hash));
     const { rootBefore: check } = await proveClaims(left, []);
@@ -499,11 +508,6 @@ export class Accrue {
  * the trie, so the default keeps a margin.
  */
 export const MAX_CLAIMS_PER_TX = 20;
-
-type ApiTxUtxos = {
-  inputs: { tx_hash: string; output_index: number; address: string; amount: { unit: string; quantity: string }[] }[];
-  outputs: { address: string; amount: { unit: string; quantity: string }[]; inline_datum?: string | null }[];
-};
 
 /** The payment key credential of an address. */
 export function walletCredential(address: string): Credential {

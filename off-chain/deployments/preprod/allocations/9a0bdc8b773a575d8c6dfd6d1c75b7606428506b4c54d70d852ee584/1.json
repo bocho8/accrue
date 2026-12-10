@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "campaign": "9a0bdc8b773a575d8c6dfd6d1c75b7606428506b4c54d70d852ee584",
+  "epoch": 1,
+  "buckets": 2,
+  "shards": [
+    {
+      "index": 0,
+      "root": "60ef1ece8d52c8c10f6e9acf36d3c223f665d7ed3ea784f6b6e41c660de363d3",
+      "total": "5000000000",
+      "allocations": [
+        {
+          "beneficiary": {
+            "kind": "key",
+            "hash": "11c21d6401d55100953f73e4507c4ab8a189da106fcb406e17423e05"
+          },
+          "amount": "2000000000",
+          "vestStart": 1796929844000,
+          "key": "0011c21d6401d55100953f73e4507c4ab8a189da106fcb406e17423e050000000000000001",
+          "value": "0000000077359400000001a2615d7320"
+        },
+        {
+          "beneficiary": {
+            "kind": "key",
+            "hash": "f6bd57b644ee921831b350e160ec79ca2101caeccec19e9326b96289"
+          },
+          "amount": "3000000000",
+          "vestStart": 1796929844000,
+          "key": "00f6bd57b644ee921831b350e160ec79ca2101caeccec19e9326b962890000000000000001",
+          "value": "00000000b2d05e00000001a2615d7320"
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "root": "02dc4da9e9534b180ad52e3a01222466f382b34df5967ccfd7cba91da1019b5a",
+      "total": "5000000000",
+      "allocations": [
+        {
+          "beneficiary": {
+            "kind": "key",
+            "hash": "1c54aef3588397d884ccd94710fd638e51f1c9be9bd7ede9dd179ecf"
+          },
+          "amount": "1000000000",
+          "vestStart": 1796929844000,
+          "key": "001c54aef3588397d884ccd94710fd638e51f1c9be9bd7ede9dd179ecf0000000000000001",
+          "value": "000000003b9aca00000001a2615d7320"
+        },
+        {
+          "beneficiary": {
+            "kind": "key",
+            "hash": "3402845b055fd43dfb86f89d605d23c4a93e16ce8197182219c1c4b6"
+          },
+          "amount": "4000000000",
+          "vestStart": 1796929844000,
+          "key": "003402845b055fd43dfb86f89d605d23c4a93e16ce8197182219c1c4b60000000000000001",
+          "value": "00000000ee6b2800000001a2615d7320"
+        }
+      ]
+    }
+  ]
+}

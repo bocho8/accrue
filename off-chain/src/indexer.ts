@@ -2,6 +2,7 @@ import { deserializeAddress } from "@meshsdk/core";
 
 import { type Allocation, buildEpoch, type EpochAllocations } from "./allocations.js";
 import type { Credential } from "./encoding.js";
+import type { ChainHistory } from "./history.js";
 
 // Turns qualifying actions into an epoch's allocations. The source of actions
 // sits behind QualifyingActionSource so a DEX event reader can replace the
@@ -61,24 +62,15 @@ export function allocateProRata(
     .map((e) => ({ beneficiary: e.participant, epoch: at.epoch, amount: e.amount, vestStart: at.vestStart }));
 }
 
-/** The part of a Blockfrost-compatible API the deposit source reads. Mesh providers have it. */
-export type BlockfrostApi = { get(path: string): Promise<any> };
-
-type AddressTx = { tx_hash: string; block_height: number; block_time: number };
-type TxUtxos = {
-  inputs: { address: string }[];
-  outputs: { address: string; amount: { unit: string; quantity: string }[] }[];
-};
-
 /**
  * The demo's qualifying action: sending `unit` to `address`. The depositor is
- * the payment credential of the transaction's first input. Reads Blockfrost,
- * Demeter's Blockfrost port, or Yaci Store. Koios does not serve these paths.
+ * the payment credential of the transaction's first input in ledger order
+ * (by tx hash, then index), so every history API names the same one.
  */
 export class DepositSource implements QualifyingActionSource {
   constructor(
     private readonly config: {
-      api: BlockfrostApi;
+      history: ChainHistory;
       address: string;
       unit: string;
       /** Blocks a transaction must be buried under before it counts. */
@@ -87,33 +79,25 @@ export class DepositSource implements QualifyingActionSource {
   ) {}
 
   async actions(window: EpochWindow): Promise<QualifyingAction[]> {
-    const { api, address, unit, finalityDepth } = this.config;
-    const tip = await api.get("blocks/latest");
-    if (Number(tip.time) * 1000 < window.to) {
+    const { history, address, unit, finalityDepth } = this.config;
+    const tip = await history.tip();
+    if (tip.time < window.to) {
       throw new Error("The epoch window has not closed yet, so its deposits are not final");
     }
-    const finalHeight = Number(tip.height) - finalityDepth;
+    const finalHeight = tip.height - finalityDepth;
 
-    const txs: AddressTx[] = [];
-    for (let page = 1; ; page++) {
-      const batch: AddressTx[] = await api.get(
-        `addresses/${address}/transactions?page=${page}&count=100&order=asc`,
-      );
-      txs.push(...batch);
-      if (batch.length < 100) break;
-    }
+    const inWindow = (await history.addressTxs(address)).filter((tx) => tx.blockTime >= window.from && tx.blockTime < window.to);
+    const late = inWindow.find((tx) => tx.blockHeight > finalHeight);
+    if (late) throw new Error(`Deposit ${late.txHash} is not final yet (${finalityDepth} blocks needed)`);
 
     const actions: QualifyingAction[] = [];
-    for (const tx of txs) {
-      const time = tx.block_time * 1000;
-      if (time < window.from || time >= window.to) continue;
-      if (tx.block_height > finalHeight) {
-        throw new Error(`Deposit ${tx.tx_hash} is not final yet (${finalityDepth} blocks needed)`);
-      }
-      const utxos: TxUtxos = await api.get(`txs/${tx.tx_hash}/utxos`);
-      const sender = utxos.inputs[0]?.address;
+    for (const tx of await history.txs(inWindow.map((t) => t.txHash))) {
+      const [first] = [...tx.inputs].sort((a, b) =>
+        a.txHash === b.txHash ? a.outputIndex - b.outputIndex : a.txHash < b.txHash ? -1 : 1,
+      );
+      const sender = first?.address;
       if (!sender || sender === address) continue;
-      const weight = utxos.outputs
+      const weight = tx.outputs
         .filter((o) => o.address === address)
         .flatMap((o) => o.amount)
         .filter((a) => a.unit === unit)
@@ -123,7 +107,7 @@ export class DepositSource implements QualifyingActionSource {
       const participant: Credential = pubKeyHash
         ? { kind: "key", hash: pubKeyHash }
         : { kind: "script", hash: scriptHash };
-      actions.push({ participant, weight, txHash: tx.tx_hash, time });
+      actions.push({ participant, weight, txHash: tx.txHash, time: tx.blockTime });
     }
     return actions;
   }
@@ -136,20 +120,48 @@ export function epochWindow(plan: { firstEpochStart: number; epochLengthMs: numb
 }
 
 /**
+ * What the indexer counted for an epoch, saved next to its allocation file
+ * as <epoch>.actions.json so anyone can recheck the split and the report can
+ * show the epoch's qualifying volume.
+ */
+export type EpochActions = {
+  version: 1;
+  campaign: string;
+  epoch: number;
+  window: EpochWindow;
+  qualifyingVolume: string;
+  actions: { participant: Credential; weight: string; txHash: string; time: number }[];
+};
+
+export function epochActionsText(input: { campaign: string; epoch: number; window: EpochWindow; actions: QualifyingAction[] }): string {
+  const file: EpochActions = {
+    version: 1,
+    campaign: input.campaign,
+    epoch: input.epoch,
+    window: input.window,
+    qualifyingVolume: input.actions.reduce((s, a) => s + a.weight, 0n).toString(),
+    actions: input.actions.map((a) => ({ participant: a.participant, weight: a.weight.toString(), txHash: a.txHash, time: a.time })),
+  };
+  return `${JSON.stringify(file, null, 2)}\n`;
+}
+
+/**
  * An epoch's allocation file: the source's actions in the epoch window, the
  * budget split pro rata, vesting from the window's end, over `shards` buckets.
+ * Also returns the actions file that goes next to it.
  */
 export async function computeEpoch(input: {
   campaign: string;
   epoch: number;
   plan: { firstEpochStart: number; epochLengthMs: number; epochBudget: string; shards: number };
   source: QualifyingActionSource;
-}): Promise<EpochAllocations> {
+}): Promise<EpochAllocations & { actions: QualifyingAction[]; actionsText: string }> {
   const window = epochWindow(input.plan, input.epoch);
   const actions = await input.source.actions(window);
   const allocations = allocateProRata(actions, BigInt(input.plan.epochBudget), {
     epoch: input.epoch,
     vestStart: window.to,
   });
-  return buildEpoch({ campaign: input.campaign, epoch: input.epoch, shards: input.plan.shards, allocations });
+  const built = await buildEpoch({ campaign: input.campaign, epoch: input.epoch, shards: input.plan.shards, allocations });
+  return { ...built, actions, actionsText: epochActionsText({ campaign: input.campaign, epoch: input.epoch, window, actions }) };
 }

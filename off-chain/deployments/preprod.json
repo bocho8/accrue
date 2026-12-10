@@ -36,11 +36,93 @@
       "firstEpochStart": 1796927581000,
       "epochLengthMs": 86400000,
       "epochBudget": "10000000000",
-      "shards": 2
+      "shards": 2,
+      "txs": [
+        {
+          "step": "create",
+          "txHash": "2649bbbf4897611ef090090827d3df3a4585aa32953b22b771fe5cda2070606d"
+        }
+      ]
+    },
+    {
+      "id": "9a0bdc8b773a575d8c6dfd6d1c75b7606428506b4c54d70d852ee584",
+      "label": "demo",
+      "createTx": "237b46b8ce03cb35ef413af6d688029f3a0b8db7419508a13451afc0855ef5ce",
+      "reward": {
+        "policyId": "7397b80b23f2913ae4b3d44846896b23c47ce7735202259cf7904067",
+        "assetName": "414343525545"
+      },
+      "deposits": {
+        "address": "addr_test1wpee0wqty0efzwhyk02ys35fdv3ugl88wdfqyfvu77gyqecqrgq6k",
+        "unit": "7397b80b23f2913ae4b3d44846896b23c47ce7735202259cf7904067414343525545"
+      },
+      "firstEpochStart": 1796928944000,
+      "epochLengthMs": 900000,
+      "epochBudget": "10000000000",
+      "shards": 2,
+      "txs": [
+        {
+          "step": "create",
+          "txHash": "237b46b8ce03cb35ef413af6d688029f3a0b8db7419508a13451afc0855ef5ce"
+        },
+        {
+          "step": "deposit account 1",
+          "txHash": "c120617317d338bee6f0f9511a24045a099e4589c10b41b0953f7a377f2e0047"
+        },
+        {
+          "step": "deposit account 2",
+          "txHash": "d2abfd365fb90b8a7ae31e438742ea050bda2e686c93430fb8fa0d6494be3e95"
+        },
+        {
+          "step": "deposit account 3",
+          "txHash": "c40f5b64c901d47d137fe1cf933721232b9f488df7541c36774183feda9003e0"
+        },
+        {
+          "step": "deposit account 4",
+          "txHash": "a91b02dc1bff175c1d9128138315781740caa4e3b8c804bf80bfd9e1ac60e67d"
+        },
+        {
+          "step": "publish epoch 1",
+          "txHash": "cf8ec9935e0bd36d3edf1314a3d89c7266f70df1c1b562ce754a408a1878be6a"
+        },
+        {
+          "step": "claim epoch 1, shard 0",
+          "txHash": "34f7404ced0b095534494219fa9697346f2f902550be5fd646a9e6d106e41fb0"
+        },
+        {
+          "step": "claim epoch 1, shard 1",
+          "txHash": "5eb51b913507b4306fd208097c2f682f76947e13656e39601d98b0f9a7805153"
+        },
+        {
+          "step": "grant withdrawal account 1",
+          "txHash": "ce7ae77288c3d22c0224e702f9cde193c584e5b334489e5d462c7b0a6c2ccfbc"
+        }
+      ]
     }
   ],
   "demoToken": {
     "policyId": "7397b80b23f2913ae4b3d44846896b23c47ce7735202259cf7904067",
     "assetName": "414343525545"
-  }
+  },
+  "allocationsUrl": "https://raw.githubusercontent.com/bocho8/accrue/main/off-chain/deployments/preprod/allocations",
+  "tokensUrl": "https://raw.githubusercontent.com/bocho8/accrue/main/off-chain/deployments/preprod/tokens.json",
+  "demoFundTx": "ffe45b9ff0cb18160061d3653b6da8f97df6315b8822adc1811519db98ee93ed",
+  "demoParticipants": [
+    {
+      "account": 1,
+      "address": "addr_test1qqw9fthntzpe0kyyenv5wy8avw89ruwfh6da0m0fm5teanat4re94mkmf4gz6qalyjt7zldsshsgemfrj3prvastj8nst50hhz"
+    },
+    {
+      "account": 2,
+      "address": "addr_test1qqguy8tyq824zqy48ae7g5ruf2u2rzw6zphuksrwzaprupwmz954vg8d5weejww6n8mrs2rs0qdu7z0gd89rkrm8xs4sj5hqdq"
+    },
+    {
+      "account": 3,
+      "address": "addr_test1qrmt64akgnhfyxp3kdgwzc8v089zzqw2an8vr85ny6uk9zvd53wxeju3jduq7ygv5h0mvdyd5k2fr0p7vvhe25z8cajsmtyjg7"
+    },
+    {
+      "account": 4,
+      "address": "addr_test1qq6q9pzmq40ag00msmuf6czay0z2j0ske6qewxpzr8qufd40vaqn85dkk7glxttqdwj645yswu9sycpady2uawsej38sq6gyfs"
+    }
+  ]
 }

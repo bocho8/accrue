@@ -64,6 +64,12 @@ close campaign: _install
 deploy-preprod: _install
     npx tsx src/cli.ts deploy-preprod
 
+# The preprod demo: participants (accounts 1-4 of MNEMONIC) deposit, then
+# publish epoch 1, claim-all and one grant withdrawal. About 25 minutes;
+# rerun to resume. Logs every tx in deployments/preprod.json.
+demo-preprod: _install
+    npx tsx src/cli.ts demo-preprod
+
 # Print the deployment table again.
 show: _install
     npx tsx src/cli.ts show
