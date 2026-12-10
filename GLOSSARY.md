@@ -45,8 +45,12 @@ The amount one participant earned in one epoch, published but not yet claimed.
 _Avoid_: Reward, points, entitlement
 
 **Allocation root**:
-The on-chain commitment to every unclaimed allocation in a campaign.
+The on-chain commitment to every unclaimed allocation in a shard.
 _Avoid_: Merkle root, snapshot
+
+**Shard**:
+A slice of one epoch's allocations, held in its own UTxO so claims can run in parallel.
+_Avoid_: Bucket, partition, chunk
 
 ### Paying out
 

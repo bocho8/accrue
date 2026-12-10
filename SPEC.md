@@ -7,7 +7,15 @@ Working name. Cardano DevX Hackathon 2026, challenge 1 (vested reward campaigns)
 - **Who pays.** Cardano protocols that pay out liquidity and usage incentives. PRIME alone budgets about $4.3M for LP incentives over 12 months (secondary sources, verify against AlphaGrowth's report before the pitch).
 - **What they get.** Rewards that vest, so farmers can't dump them the day they arrive. Allocations are committed on-chain once, and the sponsor can't withhold them after that.
 - **How it earns.** A protocol fee of 1% on every reward pool funded, enforced by the validator.
-- **Why now.** AlphaGrowth scored Cardano's incentives and points category 28.8/100, one of its weakest. PRIME is about to spend incentive money and has no vesting rail to spend it through.
+- **Why now.** The AlphaGrowth report scores Cardano's incentive and points infrastructure 28.8, against 90 for Ethereum and 37.5 for Sui, and says it "directly gates PRIME". Its gap 2.3, "Advanced incentive campaign engine", finds zero of four capabilities on Cardano. Accrue covers three of them:
+
+  | Capability (AlphaGrowth E1) | Accrue |
+  |---|---|
+  | Programmatic campaign configuration | The campaign datum: pool, schedule, deadline, claim window |
+  | On-chain attribution of rewards to a campaign | Every grant comes from a transaction that spends the campaign's shard token |
+  | Verifiable reward accounting | Shard roots plus `allocations_hash` anchor the public allocation files, so anyone can recompute them |
+  | Public campaign reporting | The `/c/:id` report page, which needs no wallet |
+  | Distribution partnerships | Roadmap |
 
 ## Hard constraints from the rules
 
@@ -57,77 +65,90 @@ Notes on the close calls:
 
 1. **Create.** The sponsor mints the campaign token (one-shot, from a seed UTxO) and locks the reward pool at the campaign validator. In the same transaction, 1% of the pool goes to the fee address in Settings.
 2. **Earn.** Participants take qualifying actions during an epoch. In the demo, a participant earns by depositing the demo token to the demo address.
-3. **Publish.** After each epoch the indexer computes allocations, pro-rata by deposit. The sponsor signs a transaction that inserts them into the allocation trie and updates the root in the campaign datum.
-4. **Claim.** A submitter spends the campaign UTxO with up to N claims. Each claim deletes one leaf from the trie and creates one ContractsLibrary vesting UTxO for that participant.
+3. **Publish.** After each epoch the indexer computes allocations, pro-rata by deposit, and splits them over K shards. The sponsor signs a transaction that moves each shard's reward out of the pool into a new shard UTxO carrying that shard's allocation root. It must be valid no later than `claim_deadline - min_claim_window`.
+4. **Claim.** A submitter spends one shard with up to N claims. Each claim deletes one leaf from the shard's trie and creates one ContractsLibrary vesting UTxO for that participant. Claims on different shards run in parallel. A shard whose last leaf is claimed burns its token.
 5. **Vest.** The participant claims unlocked rewards from their grant with ContractsLibrary `claimParts`. This doesn't touch our validators.
 6. **Top up.** The sponsor adds to the pool. The 1% fee applies to the added amount.
-7. **Close.** After `claim_deadline`, the sponsor withdraws whatever the pool still holds. After each grant's `recovery_time`, the sponsor recovers unclaimed vesting funds with ContractsLibrary `cancelParts`.
+7. **Close.** After `claim_deadline`, the sponsor withdraws the unpublished pool and whatever each shard still holds. After each grant's `recovery_time`, the sponsor recovers unclaimed vesting funds with ContractsLibrary `cancelParts`.
 
 ## On-chain design
 
-### Our validators (Aiken, Plutus V3)
+### Our validator (Aiken, Plutus V3)
 
-**`campaign_token` (mint).** Parameterised by a seed `OutputReference`. Mints exactly one token, only when the seed is spent, and only alongside a campaign output carrying a valid datum. Burns only on `Close`.
+**`campaign` (mint and spend).** One script for every campaign. Its parameters are `vesting_script_hash`, `settings_policy`, `settings_token_name`. Its hash is both the address of every campaign and shard UTxO and the policy of their tokens. The spend handler only accepts an input holding exactly one token of its own policy, so a UTxO that skipped Create or Publish can't be spent. The campaign token is named `0x00 ++ id` and the shard token `0x01 ++ id`, where `id = blake2b_224(seed tx id ++ u16_be(seed index))`.
 
-**`campaign` (spend).** Holds the reward pool and the campaign token.
+The reward asset may be any native token or ada.
 
 ```aiken
-type CampaignDatum {
+type CampaignDatum { CampaignState(Campaign) | ShardState(Shard) }
+
+type Campaign {
   sponsor: Credential,
-  reward: (PolicyId, AssetName),
-  allocations: MpfRoot,           // trie of claimable allocations
+  reward: (PolicyId, AssetName),  // ("", "") for ada
   vest_cliff: Int,                // ms, added to the leaf's vest start
   vest_duration: Int,             // ms
   recovery_after: Int,            // ms after vest end
   claim_deadline: Int,            // POSIX ms
+  min_claim_window: Int,          // ms, > 0
 }
 
-// trie key: blake2b_256(serialise(Credential) ++ epoch)
-// trie value: serialise((amount: Int, vest_start: Int))
+type Shard {
+  campaign: ByteArray,            // campaign id
+  epoch: Int,
+  shard: Int,
+  allocations: MpfRoot,           // trie of this shard's unclaimed allocations
+  sponsor, reward, vest_cliff, vest_duration, recovery_after, claim_deadline,  // copied from the campaign
+}
+
+// trie key: credential tag (1 byte) ++ credential hash (28) ++ u64_be(epoch)
+// trie value: u64_be(amount) ++ u64_be(vest_start)
 
 type CampaignRedeemer {
-  Publish { inserts: List<(ByteArray, ByteArray, Proof)> }
-  Claim { claims: List<ClaimItem> }
-  TopUp { amount: Int }
-  Close
+  Publish { epoch: Int, roots: List<ByteArray> }  // campaign
+  TopUp { amount: Int }                           // campaign
+  Claim { claims: List<ClaimItem> }               // shard
+  Close                                           // campaign or shard
 }
 
 type ClaimItem { beneficiary: Credential, epoch: Int, amount: Int, vest_start: Int, proof: Proof }
+
+type TokenAction { Create { seed: OutputReference } | MintShards | Burn }
 ```
 
 ### Rules per redeemer
 
-All redeemers:
+All redeemers except Close:
 
-- Exactly one input from the campaign address, which blocks double satisfaction across campaigns.
-- The continuing output carries the campaign token. Only the fields the redeemer allows to change may change.
+- Exactly one input from the campaign address, which blocks double satisfaction across campaigns and shards.
+- The continuing output keeps its token. Only the fields the redeemer allows to change may change.
 
-**Publish:**
+**Publish (campaign):**
 
 - The sponsor authorises the transaction.
-- The new root equals the old root with `inserts` applied in order.
-- Pool value is unchanged.
+- Valid only up to `claim_deadline - min_claim_window`.
+- Outputs 1 to K are shards, one per root, each with one freshly minted shard token, a non-empty root, the campaign's fields, and a positive reward balance.
+- The pool drops by exactly what the shards hold. No insert proofs: the root is the sponsor's commitment.
 
-**Claim:**
+**Claim (shard):**
 
-- For each item, the leaf deletes from the trie with its proof, in order. The final root goes in the continuing datum.
-- Output `i` after the continuing output goes to the ContractsLibrary vesting script address and holds `amount` of the reward asset.
+- For each item, the leaf deletes from the shard's trie with its proof, in order.
+- If the trie is now empty, the shard token burns and the grants start at output 0. Otherwise output 0 is the shard with the new root, its reward down by at most the sum of amounts, and the grants follow.
+- Grant `i` goes to the ContractsLibrary vesting script address and holds at least `amount` of the reward asset. For a token reward it also holds the submitter's min-ada, which the beneficiary sweeps on their first vesting claim.
 - Its inline datum is exactly `VestingDatum { beneficiary, locker: sponsor, vesting: [reward, amount], start_time: vest_start + vest_cliff, end_time: start + vest_duration, recovery_time: end + recovery_after }`.
-- Pool decreases by at most the sum of amounts.
 - The transaction must be valid before `claim_deadline`.
 - No signature is required.
 
-**TopUp:**
+**TopUp (campaign):**
 
 - Pool grows by `amount`.
 - The fee address from Settings receives at least `ceil(amount * fee_bps / 10000)` of the reward asset.
 
-**Close:**
+**Close (campaign or shard):**
 
 - The sponsor authorises the transaction, which must be valid after `claim_deadline`.
-- The campaign token burns.
+- Every spent token of the closed kind burns. One transaction may close the campaign and all its shards.
 
-Create rules live in `campaign_token`. They are the same fee check as TopUp, plus a well-formed datum: positive durations, a deadline in the future, and an empty root.
+Create rules live in the mint handler. They are the same fee check as TopUp, plus a well-formed datum: positive durations and claim window, and a deadline in the future.
 
 ### Settings
 
@@ -145,14 +166,19 @@ One ContractsLibrary Settings UTxO, read as a reference input and identified by 
 |---|---|---|
 | Claim the same leaf twice | Claim deletes the leaf, and the root changes | Unit test: replay a proof against the new root fails |
 | Redirect a claim to another address | The output datum must equal the leaf's beneficiary, and the address must be the vesting script | Unit test |
-| Shorten the vesting schedule | The validator rebuilds the datum from campaign fields and checks for exact equality | Property test over random schedules |
-| Drain the pool alongside a claim | Pool may only drop by the sum of claimed amounts | Unit test |
-| Spend two campaigns in one transaction | Exactly one campaign input | Unit test |
+| Shorten the vesting schedule | The validator rebuilds the datum from shard fields and checks for exact equality | Property test over random schedules |
+| Drain the pool alongside a claim | A shard may only drop by the sum of claimed amounts | Unit test |
+| Spend two campaigns or two shards in one transaction | Exactly one campaign-address input | Unit tests |
+| Fake shard without shard token | The spend handler needs one token of its own policy, minted only by Publish | Unit test |
+| Sponsor drains a published shard before the deadline | A shard accepts only Claim before `claim_deadline` | Unit tests |
+| Publish too close to the deadline | Publish must be valid only up to `claim_deadline - min_claim_window` | Unit test |
+| Claim after the deadline | Claim must be valid before `claim_deadline` | Unit test |
+| ADA reward claim mixes reward and min-ada | Grants hold at least `amount` lovelace, the shard drops by at most the sum | Unit tests |
 | Skip or underpay the fee | Funding checks the fee against Settings | Unit and property tests on rounding |
 | Fake Settings UTxO | Settings is identified by its NFT, a validator parameter | Unit test |
-| Sponsor publishes a bad allocation | Trusted by design: the sponsor owns the funds. The indexer output and root are published for anyone to recompute | Documented, not enforced |
+| Sponsor publishes a bad allocation or underfunds a shard | Trusted by design: the sponsor owns the funds. The indexer output and roots are published for anyone to recompute | Documented, not enforced |
 | Sponsor closes early | Close requires validity after `claim_deadline` | Unit test |
-| Claim batch too large | N is capped by the execution budget, measured on devnet | e2e prints the cost per claim, README states N |
+| Claim batch too large | N is capped by the execution budget and transaction size | Aiken bench tests print the cost of 1, 5, 10 and 20 claims, README states N |
 
 ## Off-chain
 

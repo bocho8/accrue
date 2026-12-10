@@ -1,6 +1,8 @@
 # Build artifacts
 /target/
 build/
+# aiken build output. The on-chain Justfile copies it to blueprint/.
+on-chain/plutus.json
 dist/
 # Generated code (e.g. blueprint bundled into the off-chain library)
 *.generated.ts

@@ -20,7 +20,19 @@ source = "github"
 # the off-chain package ships the Settings validator this code reads.
 [[dependencies]]
 name = "input-output-hk/contracts-library-aiken"
-version = "v0.1.0"
+version = "v0.2.0"
+source = "github"
+
+# Allocation roots. v2.1.0 declares stdlib v2, but its modules only use
+# aiken/builtin and aiken/primitive/bytearray, which stdlib v4 still ships.
+[[dependencies]]
+name = "aiken-lang/merkle-patricia-forestry"
+version = "v2.1.0"
+source = "github"
+
+[[dependencies]]
+name = "aiken-lang/fuzz"
+version = "v3.0.0"
 source = "github"
 
 [config]
