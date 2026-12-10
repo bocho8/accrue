@@ -56,7 +56,7 @@ _Avoid_: Bucket, partition, chunk
 
 **Claim**:
 Turning one or more allocations into grants.
-_Avoid_: Redeem, withdraw, harvest
+_Avoid_: Redeem, harvest. Not the same as a withdrawal.
 
 **Submitter**:
 Whoever sends a claim transaction. It can be anyone, because grants always go to the participant.
@@ -68,7 +68,11 @@ _Avoid_: Vesting position, lock, stream
 
 **Vested amount**:
 The part of a grant the participant may take now.
-_Avoid_: Unlocked, released
+_Avoid_: Unlocked, released, available
+
+**Withdrawal**:
+A participant taking vested amount out of their grant.
+_Avoid_: Claim, payout, paid out, take
 
 **Recovery**:
 The sponsor taking back what a grant still holds after its recovery time.
