@@ -33,6 +33,11 @@ test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
+# --- Frontend (Vite + React) ---
+# Dev server on preprod. Long-running, so it is not part of build or test.
+frontend:
+    @just -f frontend/Justfile dev
+
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'

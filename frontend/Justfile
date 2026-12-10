@@ -1,0 +1,21 @@
+# accrue frontend: Vite + React. Reads .env (copy .env.example to start).
+
+default:
+    @just --list
+
+# Install dependencies on first run.
+_deps:
+    @[ -d node_modules ] || npm ci
+
+# Dev server on preprod (http://localhost:5173).
+dev: _deps
+    npm run dev
+
+build: _deps
+    npm run build
+
+test: _deps
+    npm test
+
+clean:
+    rm -rf dist node_modules/.vite node_modules/.tmp
