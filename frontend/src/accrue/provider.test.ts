@@ -2,8 +2,19 @@ import { describe, expect, it } from "vitest"
 import { createProvider, demeterUrl, resolveProvider, type MeshProviders } from "./provider"
 
 describe("resolveProvider", () => {
-  it("defaults to Blockfrost with the project ID as the key", () => {
-    expect(resolveProvider({ VITE_PROVIDER_KEY: "preprodAbc123" }, "preprod")).toEqual({
+  it("defaults to Koios with no key", () => {
+    expect(resolveProvider({}, "preprod")).toEqual({ ok: true, settings: { kind: "koios", network: "preprod" } })
+  })
+
+  it("passes a key without a provider name to Koios as its token", () => {
+    expect(resolveProvider({ VITE_PROVIDER_KEY: "tok" }, "preprod")).toEqual({
+      ok: true,
+      settings: { kind: "koios", network: "preprod", token: "tok" },
+    })
+  })
+
+  it("takes the Blockfrost project ID as the key", () => {
+    expect(resolveProvider({ VITE_PROVIDER: "blockfrost", VITE_PROVIDER_KEY: "preprodAbc123" }, "preprod")).toEqual({
       ok: true,
       settings: { kind: "blockfrost", network: "preprod", projectId: "preprodAbc123" },
     })

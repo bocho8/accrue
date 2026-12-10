@@ -15,7 +15,11 @@
     "isolatedModules": true,
     "noEmit": true,
     "baseUrl": ".",
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"],
+      "@accrue/off-chain": ["../off-chain/src/index.ts"],
+      "@accrue/deployments/*": ["../off-chain/deployments/*"]
+    }
   },
   "include": ["src"]
 }

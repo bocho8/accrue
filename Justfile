@@ -47,9 +47,10 @@ test-integration:
     @just -f devnet/Justfile test
 
 # --- Frontend (Vite + React) ---
-# Dev server on preprod. Long-running, so it is not part of build or test.
+# Live preprod app: one command, Koios by default, no key needed. Long-running,
+# so it is not part of build or test.
 frontend:
-    @just -f frontend/Justfile dev
+    @just -f frontend/Justfile live
 
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain

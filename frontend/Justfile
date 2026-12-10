@@ -3,13 +3,18 @@
 default:
     @just --list
 
-# Install dependencies on first run.
+# Install dependencies on first run. The frontend bundles the off-chain source, so it needs off-chain's too.
 _deps:
     @[ -d node_modules ] || npm ci
+    @[ -d ../off-chain/node_modules ] || npm --prefix ../off-chain ci
 
-# Dev server on preprod (http://localhost:5173).
+# Dev server on preprod with the mock client (http://localhost:5173).
 dev: _deps
     npm run dev
+
+# Live client against preprod, through Koios unless .env.local says otherwise.
+live: _deps
+    npm run dev:live
 
 build: _deps
     npm run build

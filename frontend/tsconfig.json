@@ -3,6 +3,10 @@
   "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }],
   "compilerOptions": {
     "baseUrl": ".",
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"],
+      "@accrue/off-chain": ["../off-chain/src/index.ts"],
+      "@accrue/deployments/*": ["../off-chain/deployments/*"]
+    }
   }
 }

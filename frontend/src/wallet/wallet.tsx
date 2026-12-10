@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react"
 import { config } from "@/config"
 import { DEMO_PARTICIPANT } from "@/accrue/mock"
+import { setLiveWallet } from "@/accrue/live-wallet"
 
 /** A CIP-30 wallet the browser has injected into `window.cardano`. */
 export interface InstalledWallet {
@@ -75,6 +76,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         }
         const address = await api.getChangeAddress()
         const name = readInstalled().find((w) => w.id === id)?.name ?? id
+        setLiveWallet(api)
         setWallet({ id, name, address, demo: false })
         setStatus("connected")
       } catch (e) {
@@ -87,6 +89,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   )
 
   const disconnect = useCallback(() => {
+    setLiveWallet(null)
     setWallet(null)
     setStatus("disconnected")
     setError(null)

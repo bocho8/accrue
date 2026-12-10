@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { labelStep, segmentHeights } from "./column-chart"
+import { formatTick, labelStep, niceTicks, segmentHeights } from "./column-chart"
 
 describe("labelStep", () => {
   it("shows every label when columns are wide enough", () => {
@@ -22,5 +22,16 @@ describe("segmentHeights", () => {
 
   it("draws nothing for zero", () => {
     expect(segmentHeights([0, 5], 10, 100)).toEqual([0, 50])
+  })
+})
+
+describe("formatTick small axes", () => {
+  it("keeps neighbouring ticks distinct", () => {
+    const ticks = niceTicks(0.01)
+    const labels = ticks.map((t) => formatTick(t, ticks[ticks.length - 1]))
+    expect(new Set(labels).size).toBe(labels.length)
+  })
+  it("keeps two decimals on ordinary axes", () => {
+    expect(formatTick(2.5, 5)).toBe("2.5")
   })
 })

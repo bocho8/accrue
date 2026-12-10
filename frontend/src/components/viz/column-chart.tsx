@@ -45,7 +45,11 @@ export function niceTicks(max: number, count = 3): number[] {
 }
 
 export function formatTick(n: number, top: number): string {
-  return top >= 10_000 ? compact.format(n) : full.format(n)
+  if (top >= 10_000) return compact.format(n)
+  if (top >= 10 || top <= 0) return full.format(n)
+  // Small axes need decimals down to the tick step, or neighbours round to the same label.
+  const digits = Math.min(8, Math.max(2, 2 - Math.floor(Math.log10(top))))
+  return n.toLocaleString("en-US", { maximumFractionDigits: digits })
 }
 
 /** Show every nth axis label so each shown label gets at least `min` pixels. */

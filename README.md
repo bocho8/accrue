@@ -70,6 +70,8 @@ just frontend     # the web app on preprod at http://localhost:5173
 
 The frontend reads `frontend/.env`. Copy `frontend/.env.example` to start. It uses Koios by default, which needs no key. To use your own provider key, set `VITE_PROVIDER` to `koios`, `blockfrost` or `demeter` and put the key in `VITE_PROVIDER_KEY`. `VITE_ACCRUE_CLIENT=mock` runs the app on demo data with no chain access.
 
+The public Koios host does not send CORS headers to other origins, so the dev server proxies `/koios/preprod` to it. A hosted build needs its own proxy, set in `VITE_KOIOS_URL`.
+
 ### Operate a campaign from the command line
 
 The off-chain component reads `off-chain/.env.local` (see `off-chain/.env.example`): a `MNEMONIC` for the sponsor wallet and an optional provider key.

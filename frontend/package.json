@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite --mode preprod",
+    "dev:live": "VITE_ACCRUE_CLIENT=live vite --mode preprod",
     "build": "tsc -b && vite build --mode preprod",
     "preview": "vite preview --mode preprod",
     "test": "vitest run",
@@ -20,9 +21,11 @@
     "@noble/hashes": "2.4.0",
     "@ui-sdk/core": "0.1.0-beta.25",
     "@ui-sdk/react": "0.1.0-beta.25",
+    "buffer": "6.0.3",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
     "lucide-react": "1.89.0",
+    "process": "0.11.10",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shadcn": "4.24.1",
@@ -40,6 +43,7 @@
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "vite": "8.4.2",
+    "vite-plugin-node-polyfills": "0.28.0",
     "vitest": "5.1.2"
   }
 }

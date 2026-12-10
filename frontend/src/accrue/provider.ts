@@ -10,13 +10,15 @@ export type ProviderNetwork = "preprod" | "preview" | "mainnet"
 export interface ProviderEnv {
   VITE_PROVIDER?: string
   VITE_PROVIDER_KEY?: string
+  /** Koios API base URL. Empty uses the public host, which browsers can't call; see .env.example. */
+  VITE_KOIOS_URL?: string
   /** Older name for the Demeter key. Read when VITE_PROVIDER_KEY is empty. */
   VITE_DEMETER_API_KEY?: string
 }
 
 export type ProviderSettings =
   | { kind: "blockfrost"; network: ProviderNetwork; projectId: string }
-  | { kind: "koios"; network: ProviderNetwork; token?: string }
+  | { kind: "koios"; network: ProviderNetwork; token?: string; url?: string }
   | { kind: "demeter"; network: ProviderNetwork; url: string }
 
 export type ProviderResolution = { ok: true; settings: ProviderSettings } | { ok: false; error: string }
@@ -24,14 +26,15 @@ export type ProviderResolution = { ok: true; settings: ProviderSettings } | { ok
 const KINDS: ProviderKind[] = ["blockfrost", "koios", "demeter"]
 
 /**
- * Reads VITE_PROVIDER and VITE_PROVIDER_KEY. Blockfrost is the default. A build
+ * Reads VITE_PROVIDER and VITE_PROVIDER_KEY. Koios is the default, since it needs no key. A build
  * that only sets the old VITE_DEMETER_API_KEY keeps working as Demeter.
  */
 export function resolveProvider(env: ProviderEnv, network: ProviderNetwork): ProviderResolution {
   const key = env.VITE_PROVIDER_KEY?.trim() ?? ""
   const legacyDemeter = env.VITE_DEMETER_API_KEY?.trim() ?? ""
+  const koiosUrl = env.VITE_KOIOS_URL?.trim().replace(/\/$/, "") ?? ""
   const named = env.VITE_PROVIDER?.trim().toLowerCase() ?? ""
-  const kind: string = named || (key === "" && legacyDemeter !== "" ? "demeter" : "blockfrost")
+  const kind: string = named || (key === "" && legacyDemeter !== "" ? "demeter" : "koios")
 
   if (!KINDS.includes(kind as ProviderKind)) {
     return { ok: false, error: `VITE_PROVIDER is "${kind}". Use blockfrost, koios or demeter.` }
@@ -47,7 +50,10 @@ export function resolveProvider(env: ProviderEnv, network: ProviderNetwork): Pro
       return { ok: true, settings: { kind: "blockfrost", network, projectId: key } }
     }
     case "koios":
-      return { ok: true, settings: { kind: "koios", network, ...(key ? { token: key } : {}) } }
+      return {
+        ok: true,
+        settings: { kind: "koios", network, ...(key ? { token: key } : {}), ...(koiosUrl ? { url: koiosUrl } : {}) },
+      }
     case "demeter": {
       const demeterKey = key || legacyDemeter
       if (demeterKey === "") return { ok: false, error: "Set VITE_PROVIDER_KEY to your Demeter Blockfrost key." }
@@ -85,11 +91,13 @@ export async function createProvider(settings: ProviderSettings, mesh?: MeshProv
       return new BlockfrostProvider(settings.url)
     case "koios": {
       const network = koiosNetwork(settings.network)
-      if (settings.token) return new KoiosProvider(network, settings.token)
-      // Without a token Koios serves the public tier. Mesh only sends the
-      // Authorization header when the token argument is a string.
-      const Public = KoiosProvider as unknown as new (network: string) => KoiosProvider
-      return new Public(network)
+      // Mesh only sends the Authorization header when the token argument is a string.
+      const Build = KoiosProvider as unknown as new (network: string, token?: string) => KoiosProvider
+      const provider = settings.token ? new Build(network, settings.token) : new Build(network)
+      // Mesh builds the host from the network name. A proxy or another
+      // Koios host replaces it on the same axios instance.
+      if (settings.url) (provider as unknown as { _axiosInstance: { defaults: { baseURL: string } } })._axiosInstance.defaults.baseURL = settings.url
+      return provider
     }
   }
 }
